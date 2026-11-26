@@ -181,8 +181,8 @@ void ArmJitBackend::GenerateFixedCode(MIPSState *mipsState) {
 
 			MovFromPC(SCRATCH1);
 			WriteDebugPC(SCRATCH1);
-			static_assert(Memory::BLOCK_SHADOW_ENTRY_MASK == 0x0FFFFFFC, "BICs below assume the 32-bit shadow mask");
-			BIC(SCRATCH1, SCRATCH1, Operand2(0xF0, 4));   // &= 0x0FFFFFFF. Rotation is to the right, in 2-bit increments.
+			static_assert(Memory::BLOCK_SHADOW_ENTRY_MASK == 0x1FFFFFFC, "BICs below assume the 32-bit shadow mask");
+			BIC(SCRATCH1, SCRATCH1, Operand2(0xE0, 4));   // &= 0x1FFFFFFF. Rotation is to the right, in 2-bit increments.
 			BIC(SCRATCH1, SCRATCH1, Operand2(3));
 			MOVP2R(SCRATCH2, mipsState->space->blockShadow);
 			hooks_.dispatchFetch = GetCodePtr();

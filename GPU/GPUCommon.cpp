@@ -572,7 +572,7 @@ u32 GPUCommon::EnqueueList(u32 listpc, u32 stall, int subIntrBase, PSPPointer<Ps
 				continue;
 			}
 			// This is the address it was enqueued at (or stopped at by sceGeBreak), not where it has got to since.
-			if (other.startpc == (listpc & 0x0FFFFFFF)) {
+			if (other.startpc == (listpc & 0x1FFFFFFF)) {
 				ERROR_LOG(Log::G3D, "sceGeListEnqueue: can't enqueue, list address %08X already used", listpc);
 				return 0x80000021;
 			}
@@ -611,9 +611,9 @@ u32 GPUCommon::EnqueueList(u32 listpc, u32 stall, int subIntrBase, PSPPointer<Ps
 
 	DisplayList &dl = dls[id];
 	dl.id = id;
-	dl.startpc = listpc & 0x0FFFFFFF;
-	dl.pc = listpc & 0x0FFFFFFF;
-	dl.stall = stall & 0x0FFFFFFF;
+	dl.startpc = listpc & 0x1FFFFFFF;
+	dl.pc = listpc & 0x1FFFFFFF;
+	dl.stall = stall & 0x1FFFFFFF;
 	dl.subIntrBase = std::max(subIntrBase, -1);
 	dl.stackptr = 0;
 	dl.signal = PSP_GE_SIGNAL_NONE;
@@ -1240,7 +1240,7 @@ void GPUCommon::Execute_Ret(u32 op, u32 diff) {
 		auto &stackEntry = currentList->stack[--currentList->stackptr];
 		gstate_c.offsetAddr = stackEntry.offsetAddr;
 		// We always clear the top (uncached/etc.) bits
-		const u32 target = stackEntry.pc & 0x0FFFFFFF;
+		const u32 target = stackEntry.pc & 0x1FFFFFFF;
 		UpdatePC(currentList->pc, target - 4);
 		currentList->pc = target - 4;
 #ifdef _DEBUG

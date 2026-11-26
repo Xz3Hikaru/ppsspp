@@ -156,18 +156,18 @@ static MemoryView views[] = {
 	{&m_pUncachedKernelRAM[0],0xC8000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_PRIMARY_RAM | MV_KERNEL},
 	// The ME also reaches physical memory uncached through 0xA0000000.
 	{&m_pMEUncachedRAM[0],    0xA8000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_PRIMARY_RAM | MV_ME_ONLY},
-	// Starts at memory + 31 MB.
-	{&m_pPhysicalRAM[1],      0x09F00000, g_MemorySize, MV_IS_EXTRA1_RAM},
-	{&m_pUncachedRAM[1],      0x49F00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM},
-	{&m_pKernelRAM[1],        0x89F00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM | MV_KERNEL},
-	{&m_pUncachedKernelRAM[1],0xC9F00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM | MV_KERNEL},
-	{&m_pMEUncachedRAM[1],    0xA9F00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM | MV_ME_ONLY},
-	// Starts at memory + 31 * 2 MB.
-	{&m_pPhysicalRAM[2],      0x0BE00000, g_MemorySize, MV_IS_EXTRA2_RAM},
-	{&m_pUncachedRAM[2],      0x4BE00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM},
-	{&m_pKernelRAM[2],        0x8BE00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM | MV_KERNEL},
-	{&m_pUncachedKernelRAM[2],0xCBE00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM | MV_KERNEL},
-	{&m_pMEUncachedRAM[2],    0xABE00000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM | MV_ME_ONLY},
+	// Starts at memory + 128 MB.
+	{&m_pPhysicalRAM[1],      0x10000000, g_MemorySize, MV_IS_EXTRA1_RAM},
+	{&m_pUncachedRAM[1],      0x50000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM},
+	{&m_pKernelRAM[1],        0x90000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM | MV_KERNEL},
+	{&m_pUncachedKernelRAM[1],0xD0000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM | MV_KERNEL},
+	{&m_pMEUncachedRAM[1],    0xB0000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA1_RAM | MV_ME_ONLY},
+	// Starts at memory + 128 * 2 MB.
+	{&m_pPhysicalRAM[2],      0x18000000, g_MemorySize, MV_IS_EXTRA2_RAM},
+	{&m_pUncachedRAM[2],      0x58000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM},
+	{&m_pKernelRAM[2],        0x98000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM | MV_KERNEL},
+	{&m_pUncachedKernelRAM[2],0xD8000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM | MV_KERNEL},
+	{&m_pMEUncachedRAM[2],    0xB8000000, g_MemorySize, MV_MIRROR_PREVIOUS | MV_IS_EXTRA2_RAM | MV_ME_ONLY},
 
 	// Sized for the model in Init().
 	{&m_pMEEdram[0],          0x00000000, 0, MV_ME_ONLY | MV_EDRAM},
@@ -451,15 +451,15 @@ static bool BlockShadow_Setup(MemMapSetupFlags flags) {
 
 // On some 32 bit platforms (like old Android, old iOS, etc.), there are/were restrictions on memory map sizes.
 // This particular size I can't find any sources for though.
-static const int MAX_MMAP_SIZE = 31 * 1024 * 1024;
+static const int MAX_MMAP_SIZE = 128 * 1024 * 1024;
 
 // Every size we actually use (32MB, 64MB, and the 76MB remasters) is a whole number of megabytes.
 static bool IsPlausibleMemorySize(u32 size) {
-	return size != 0 && size <= (u32)MAX_MMAP_SIZE * 3 && (size & 0xFFFFF) == 0;
+	return size != 0 && size <= (u32)MAX_MMAP_SIZE * 2 && (size & 0xFFFFF) == 0;
 }
 
 bool Init(MemMapSetupFlags flags) {
-	_dbg_assert_msg_(g_MemorySize <= MAX_MMAP_SIZE * 3, "ACK - too much memory for three mmap views.");
+	_dbg_assert_msg_(g_MemorySize <= MAX_MMAP_SIZE * 2, "ACK - too much memory for three mmap views.");
 	for (size_t i = 0; i < ARRAY_SIZE(views); i++) {
 		if (views[i].flags & MV_IS_PRIMARY_RAM)
 			views[i].size = std::min((int)g_MemorySize, MAX_MMAP_SIZE);

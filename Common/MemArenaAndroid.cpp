@@ -175,10 +175,10 @@ u8* MemArena::Find4GBBase() {
 	// Keep the range reserved, and map the views over it. Unmapping it would let the heap and the driver
 	// allocate in the gaps between the views (where stray guest accesses then land), or even where a
 	// view is about to go, which the view's MAP_FIXED would then silently replace.
-	void *base = mmap(0, 0x10000000, PROT_NONE, MAP_ANON | MAP_PRIVATE | MAP_NORESERVE, -1, 0);
+	void *base = mmap(0, 0x20000000, PROT_NONE, MAP_ANON | MAP_PRIVATE | MAP_NORESERVE, -1, 0);
 
 	if (base == MAP_FAILED) {
-		ERROR_LOG(Log::System, "Failed to map 256 MB of memory space: %s", strerror(errno));
+		ERROR_LOG(Log::System, "Failed to map 512 MB of memory space: %s", strerror(errno));
 		return nullptr;
 	}
 
@@ -186,7 +186,7 @@ u8* MemArena::Find4GBBase() {
 		munmap(reserved_mem, reserved_size);
 	}
 	reserved_mem = base;
-	reserved_size = 0x10000000;
+	reserved_size = 0x20000000;
 	return static_cast<u8*>(base);
 #endif
 }

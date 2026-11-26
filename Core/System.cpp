@@ -586,6 +586,12 @@ static bool CPU_Init(FileLoader *fileLoader, IdentifiedFileType type, std::strin
 	}
 
 	// Initialize the memory map as early as possible (now that we've read the PARAM.SFO).
+	// ZETA-TEST: sementara, tes RAM guest 256 MB (tahap A). Nanti diganti pengaturan PCM.
+	if (Memory::g_MemorySize < 0x10000000) {
+		if (Memory::g_UserPartitionSize == 0)
+			Memory::g_UserPartitionSize = Memory::g_MemorySize;
+		Memory::g_MemorySize = 0x10000000;
+	}
 	if (!Memory::Init(memMapFlags)) {
 		// We're screwed.
 		*errorString = "Memory init failed";

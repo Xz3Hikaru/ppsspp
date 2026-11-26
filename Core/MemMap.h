@@ -118,7 +118,7 @@ enum {
 #if PPSSPP_ARCH(32BIT)
 	// 32-bit only reserves 256 MB at base. Valid addresses never have bits 28-29 set, so dropping them
 	// too keeps stray accesses inside the reservation, away from the heap.
-	MEMVIEW32_MASK  = 0x0FFFFFFF,
+	MEMVIEW32_MASK  = 0x1FFFFFFF,
 #else
 	MEMVIEW32_MASK  = 0x3FFFFFFF,
 #endif
@@ -131,7 +131,7 @@ enum {
 #if PPSSPP_ARCH(64BIT) && !PPSSPP_PLATFORM(IOS) && !PPSSPP_PLATFORM(SWITCH)
 	BLOCK_SHADOW_MASK = 0x3FFFFFFF,
 #else
-	BLOCK_SHADOW_MASK = 0x0FFFFFFF,
+	BLOCK_SHADOW_MASK = 0x1FFFFFFF,
 #endif
 	// For looking up an entry from a PC. A misaligned PC would otherwise read across two entries, and
 	// jump to a garbage offset.

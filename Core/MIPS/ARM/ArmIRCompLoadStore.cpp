@@ -46,12 +46,12 @@ void ArmJitBackend::PrepareSrc1Address(IRInst inst) {
 	}
 
 	ARMReg src1 = regs_.MapGPR(inst.src1);
-	// Clears bits 28-31 (see MEMVIEW32_MASK).
+	// Clears bits 29-31 (see MEMVIEW32_MASK).
 	if (inst.constant == 0) {
-		BIC(SCRATCH1, src1, Operand2(0xF0, 4));
+		BIC(SCRATCH1, src1, Operand2(0xE0, 4));
 	} else {
 		ADDI2R(SCRATCH1, src1, inst.constant, SCRATCH2);
-		BIC(SCRATCH1, SCRATCH1, Operand2(0xF0, 4));
+		BIC(SCRATCH1, SCRATCH1, Operand2(0xE0, 4));
 	}
 }
 
@@ -210,8 +210,8 @@ void ArmJitBackend::CompIR_KernelLoadStore(IRInst inst) {
 	FixupBranch done = B();
 
 	SetJumpTarget(memory);
-	// Clears bits 28-31 (see MEMVIEW32_MASK).
-	BIC(SCRATCH1, SCRATCH1, Operand2(0xF0, 4));
+	// Clears bits 29-31 (see MEMVIEW32_MASK).
+	BIC(SCRATCH1, SCRATCH1, Operand2(0xE0, 4));
 	switch (inst.op) {
 	case IROp::LoadKernel8: if (reg != INVALID_REG) LDRB(reg, MEMBASEREG, SCRATCH1); break;
 	case IROp::LoadKernel8Ext: if (reg != INVALID_REG) LDRSB(reg, MEMBASEREG, SCRATCH1); break;

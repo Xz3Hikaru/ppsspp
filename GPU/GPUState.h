@@ -701,7 +701,7 @@ public:
 
 	u32 getRelativeAddress(u32 data) const {
 		u32 baseExtended = ((gstate.base & 0x000F0000) << 8) | data;
-		return (offsetAddr + baseExtended) & 0x0FFFFFFF;
+		return (offsetAddr + baseExtended) & 0x1FFFFFFF;
 	}
 	static void Reset();
 	void DoState(PointerWrap &p);
