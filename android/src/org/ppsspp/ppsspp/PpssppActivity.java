@@ -612,7 +612,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		int nativeRotation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 		switch (rot) {
 			case 0:
-				nativeRotation = ActivityInfo.SCREEN_ORIENTATION_SENSOR;
+				nativeRotation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
 				break;
 			case 1:
 				nativeRotation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE;

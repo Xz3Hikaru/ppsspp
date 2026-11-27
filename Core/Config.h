@@ -16,6 +16,7 @@
 // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
 
 #pragma once
+inline constexpr const char *zetaPcmRamNames[] = { "128 MB", "256 MB" };
 
 #include <string>
 #include <string_view>
@@ -698,6 +699,8 @@ public:
 	std::string sQuickChat[5];
 
 	int iPSPModel;
+	bool bZetaPCM = false;
+	int iZetaPCMRam = 1;
 	int iFirmwareVersion;
 	bool bBypassOSKWithKeyboard;
 

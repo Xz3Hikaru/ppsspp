@@ -218,6 +218,13 @@ static void BuildPSPSettingsPage(SettingsPage *page) {
 	}).OnChange([host, modelShown](UI::EventParams &) {
 		OnPSPModelChanged(host, modelShown);
 	});
+	// ZETA-PCM: PSP Custom Module
+	page->Setting(&g_Config.bZetaPCM).EnabledFunc([] {
+		return !PSP_IsInited();
+	});
+	page->Setting(&g_Config.iZetaPCMRam).EnabledFunc([] {
+		return !PSP_IsInited() && g_Config.bZetaPCM;
+	}).Hint({I18NCat::SYSTEM, "ZetaPCMRam Tip", "Pastikan kapasitas RAM perangkat Anda mencukupi. Konfigurasi yang terlalu tinggi dapat membuat aplikasi tidak stabil atau crash. Berlaku saat game dimulai berikutnya."});
 	page->Custom("Nickname", [host](UI::ViewGroup *parent) {
 		return AddNicknameChoice(host, parent);
 	});

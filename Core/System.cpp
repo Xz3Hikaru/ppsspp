@@ -586,11 +586,15 @@ static bool CPU_Init(FileLoader *fileLoader, IdentifiedFileType type, std::strin
 	}
 
 	// Initialize the memory map as early as possible (now that we've read the PARAM.SFO).
-	// ZETA-TEST: sementara, tes RAM guest 256 MB (tahap A). Nanti diganti pengaturan PCM.
-	if (Memory::g_MemorySize < 0x10000000) {
-		if (Memory::g_UserPartitionSize == 0)
-			Memory::g_UserPartitionSize = Memory::g_MemorySize;
-		Memory::g_MemorySize = 0x10000000;
+	// ZETA-PCM: RAM guest mengikuti pengaturan "Include PCM". PCM mati = RAM standar PPSSPP.
+	if (g_Config.bZetaPCM) {
+		const u32 zetaPcmSize = g_Config.iZetaPCMRam == 0 ? 0x08000000 : 0x10000000;
+		if (Memory::g_MemorySize < zetaPcmSize) {
+			if (Memory::g_UserPartitionSize == 0)
+				Memory::g_UserPartitionSize = Memory::g_MemorySize;
+			Memory::g_MemorySize = zetaPcmSize;
+		}
+		System_Toast(StringFromFormat("ZetaPSP PCM: RAM %u MB", (unsigned)(Memory::g_MemorySize >> 20)));
 	}
 	if (!Memory::Init(memMapFlags)) {
 		// We're screwed.

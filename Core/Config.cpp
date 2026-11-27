@@ -374,6 +374,10 @@ static constexpr ConfigSetting generalSettings[] = {
 		.Label(I18NCat::SYSTEM, "HOME button screen").Choices(homeScreenStyleNames),
 	ConfigSetting("GameBootAnimation", SETTING(g_Config, bGameBootAnimation), false, CfgFlag::DEFAULT)
 		.Label(I18NCat::SYSTEM, "Play game launch animation like the PSP"),
+	ConfigSetting("ZetaPCM", SETTING(g_Config, bZetaPCM), false, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "Include PCM"),
+	ConfigSetting("ZetaPCMRam", SETTING(g_Config, iZetaPCMRam), 1, CfgFlag::DEFAULT)
+		.Label(I18NCat::SYSTEM, "PCM RAM configuration").Choices(zetaPcmRamNames),
 
 	ConfigSetting("DisableHTTPS", SETTING(g_Config, bDisableHTTPS), false, CfgFlag::DONT_SAVE),
 	ConfigSetting("AutoLoadSaveState", SETTING(g_Config, iAutoLoadSaveState), 0, CfgFlag::PER_GAME)
@@ -470,7 +474,7 @@ static constexpr ConfigSetting generalSettings[] = {
 		.Label(I18NCat::SYSTEM, "Ask for exit confirmation after seconds").Range(0, 1200).Units("seconds").ZeroLabel("Off"),
 
 #if PPSSPP_PLATFORM(ANDROID) || PPSSPP_PLATFORM(IOS)
-	ConfigSetting("ScreenRotation", SETTING(g_Config, iScreenRotation), ROTATION_AUTO, CfgFlag::DEFAULT),
+	ConfigSetting("ScreenRotation", SETTING(g_Config, iScreenRotation), ROTATION_AUTO_HORIZONTAL, CfgFlag::DEFAULT),
 #endif
 
 	ConfigSetting("BackgroundAnimation", SETTING(g_Config, iBackgroundAnimation), (int)BackgroundAnimation::WAVE, CfgFlag::DEFAULT)
