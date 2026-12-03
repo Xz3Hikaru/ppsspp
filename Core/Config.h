@@ -17,6 +17,8 @@
 
 #pragma once
 inline constexpr const char *zetaPcmRamNames[] = { "128 MB", "256 MB" };
+inline constexpr const char *zetaBgmVolumeNames[] = { "20%", "40%", "60%", "80%", "100%" };
+inline constexpr const char *zetaBgmGameModeNames[] = { "Menu only", "Mix with game audio" };
 
 #include <string>
 #include <string_view>
@@ -701,6 +703,13 @@ public:
 	int iPSPModel;
 	bool bZetaPCM = false;
 	int iZetaPCMRam = 1;
+	bool bZetaFps60 = false;
+	bool bZetaBgm = false;
+	bool bZetaBgmLoop = true;
+	int iZetaBgmVolume = 2;
+	int iZetaBgmGameMode = 0;
+	std::string sZetaBgmPath;
+	bool bZetaBgmGameRunning = false;
 	int iFirmwareVersion;
 	bool bBypassOSKWithKeyboard;
 

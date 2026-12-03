@@ -368,6 +368,11 @@ static constexpr ConfigSetting generalSettings[] = {
 		.Label(I18NCat::NETWORKING, "Send Discord Presence information"),
 	ConfigSetting("UISound", SETTING(g_Config, bUISound), false, CfgFlag::DEFAULT)
 		.Label(I18NCat::AUDIO, "UI sound"),
+	ConfigSetting("ZetaBgm", SETTING(g_Config, bZetaBgm), false, CfgFlag::DEFAULT).Label(I18NCat::AUDIO, "Background music"),
+	ConfigSetting("ZetaBgmPath", SETTING(g_Config, sZetaBgmPath), "", CfgFlag::DEFAULT),
+	ConfigSetting("ZetaBgmLoop", SETTING(g_Config, bZetaBgmLoop), true, CfgFlag::DEFAULT).Label(I18NCat::AUDIO, "Loop"),
+	ConfigSetting("ZetaBgmVolume", SETTING(g_Config, iZetaBgmVolume), 2, CfgFlag::DEFAULT).Label(I18NCat::AUDIO, "Music volume").Choices(zetaBgmVolumeNames),
+	ConfigSetting("ZetaBgmGameMode", SETTING(g_Config, iZetaBgmGameMode), 0, CfgFlag::PER_GAME).Label(I18NCat::AUDIO, "Background music in game").Choices(zetaBgmGameModeNames),
 	ConfigSetting("UISoundTheme", SETTING(g_Config, iUISoundStyle), (int)UISoundStyle::BUILTIN, CfgFlag::DEFAULT)
 		.Label(I18NCat::AUDIO, "UI sound theme").Choices(uiSoundStyleNames),
 	ConfigSetting("HomeScreenStyle", SETTING(g_Config, iHomeScreenStyle), (int)HomeScreenStyle::FIRMWARE, CfgFlag::DEFAULT)
@@ -602,7 +607,7 @@ static int DefaultInternalResolution() {
 		return 4;
 	}
 	int longestDisplaySide = std::max(System_GetPropertyInt(SYSPROP_DISPLAY_XRES), System_GetPropertyInt(SYSPROP_DISPLAY_YRES));
-	int scale = longestDisplaySide >= 1000 ? 2 : 1;
+	int scale = 1;  // ZetaPSP: bawaan 1x (HP kelas bawah)
 	INFO_LOG(Log::Config, "Longest display side: %d pixels. Choosing scale %d", longestDisplaySide, scale);
 	return scale;
 #elif PPSSPP_PLATFORM(IOS)
@@ -995,6 +1000,7 @@ static constexpr ConfigSetting graphicsSettings[] = {
 		.Label(I18NCat::GRAPHICS, "Frame Skipping").Choices(frameSkipNames),
 	ConfigSetting("AutoFrameSkip", SETTING(g_Config, bAutoFrameSkip), false, CfgFlag::PER_GAME | CfgFlag::REPORT)
 		.Label(I18NCat::GRAPHICS, "Auto FrameSkip").OnChanged(&OnAutoFrameSkipChanged),
+	ConfigSetting("ZetaFps60", SETTING(g_Config, bZetaFps60), false, CfgFlag::PER_GAME).Label(I18NCat::GRAPHICS, "60Fps Patch"),
 	ConfigSetting("StereoRendering", SETTING(g_Config, bStereoRendering), false, CfgFlag::PER_GAME)
 		.Label(I18NCat::GRAPHICS, "Stereo rendering"),
 	ConfigSetting("StereoToMonoShader", SETTING(g_Config, sStereoToMonoShader), "RedBlue", CfgFlag::PER_GAME),

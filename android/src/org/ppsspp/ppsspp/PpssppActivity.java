@@ -1252,6 +1252,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 
 	@Override
 	protected void onPause() {
+		ZetaBgm.onActivityPause();
 		super.onPause();
 		if (m_hasNoNativeBinary) {
 			return;
@@ -1273,6 +1274,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 
 	@Override
 	protected void onResume() {
+		ZetaBgm.onActivityResume(this);
 		super.onResume();
 		if (m_hasNoNativeBinary) {
 			return;
@@ -1774,6 +1776,9 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				Log.e(TAG, e.toString());
 				return false;
 			}
+		} else if (command.equals("zeta_bgm")) {
+			ZetaBgm.apply(this, params);
+			return true;
 		} else if (command.equals("browse_image")) {
 			try {
 				int requestId = Integer.parseInt(params);

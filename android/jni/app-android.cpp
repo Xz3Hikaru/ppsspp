@@ -1152,6 +1152,13 @@ void System_Notify(SystemNotification notification) {
 	case SystemNotification::AUDIO_MODE_CHANGED:
 		PushCommand("audio_mode_changed", "");
 		break;
+	case SystemNotification::ZETA_BGM_UPDATE:
+	{
+		const bool zetaInGame = g_Config.bZetaBgmGameRunning;
+		const bool zetaPlay = g_Config.bZetaBgm && !g_Config.sZetaBgmPath.empty() && (!zetaInGame || g_Config.iZetaBgmGameMode == 1);
+		PushCommand("zeta_bgm", StringFromFormat("%d|%d|%d|%s", zetaPlay ? 1 : 0, g_Config.bZetaBgmLoop ? 1 : 0, (g_Config.iZetaBgmVolume + 1) * 20, g_Config.sZetaBgmPath.c_str()));
+		break;
+	}
 	default:
 		break;
 	}

@@ -431,6 +431,8 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
 }
 
 void MainScreen::CreateViews() {
+	g_Config.bZetaBgmGameRunning = false;
+	System_Notify(SystemNotification::ZETA_BGM_UPDATE);
 	// Information in the top left.
 	// Back button to the bottom left.
 	// Scrolling action menu to the right.

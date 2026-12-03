@@ -227,7 +227,7 @@ void __DisplayFlip(int cyclesLate);
 static void __DisplaySetFramerate(void);
 
 static bool UseAutoFrameSkip() {
-	return g_Config.bAutoFrameSkip && !g_Config.bSkipBufferEffects;
+	return (g_Config.bAutoFrameSkip || g_Config.bZetaFps60) && !g_Config.bSkipBufferEffects;
 }
 
 static bool UseLagSync() {
@@ -573,7 +573,7 @@ static void DoFrameTiming(bool throttle, bool *skipFrame, float scaledTimestep, 
 
 	// Check if the frameskipping code should be enabled. If neither throttling or frameskipping is on,
 	// we have nothing to do here.
-	bool doFrameSkip = g_Config.iFrameSkip != 0;
+	bool doFrameSkip = g_Config.iFrameSkip != 0 || g_Config.bZetaFps60;
 	if (!throttle && !doFrameSkip)
 		return;
 
@@ -836,7 +836,7 @@ void __DisplayFlip(int cyclesLate) {
 	// Also let's always flip for animated shaders.
 	bool postEffectRequiresFlip = false;
 
-	bool duplicateFrames = g_Config.bRenderDuplicateFrames && g_Config.iFrameSkip == 0;
+	bool duplicateFrames = g_Config.bRenderDuplicateFrames && g_Config.iFrameSkip == 0 && !g_Config.bZetaFps60;
 
 	if (!g_Config.bSkipBufferEffects) {
 		postEffectRequiresFlip = duplicateFrames || g_Config.bShaderChainRequires60FPS;
@@ -920,7 +920,7 @@ void __DisplayFlip(int cyclesLate) {
 	DoFrameTiming(throttle, &skipFrame, scaledTimestep, nextFrame);
 
 	int maxFrameskip = 8;
-	const int frameSkipNum = g_Config.iFrameSkip;
+	const int frameSkipNum = (g_Config.bZetaFps60 && g_Config.iFrameSkip == 0) ? 1 : g_Config.iFrameSkip;
 	if (throttle) {
 		// 4 here means 1 drawn, 4 skipped - so 12 fps minimum.
 		maxFrameskip = frameSkipNum;

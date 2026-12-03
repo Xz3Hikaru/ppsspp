@@ -586,6 +586,10 @@ static bool CPU_Init(FileLoader *fileLoader, IdentifiedFileType type, std::strin
 	}
 
 	// Initialize the memory map as early as possible (now that we've read the PARAM.SFO).
+	// ZETA-BGM: game dimulai; musik latar mengikuti mode (hanya menu atau campur).
+	g_Config.bZetaBgmGameRunning = true;
+	System_Notify(SystemNotification::ZETA_BGM_UPDATE);
+
 	// ZETA-PCM: RAM guest mengikuti pengaturan "Include PCM". PCM mati = RAM standar PPSSPP.
 	if (g_Config.bZetaPCM) {
 		const u32 zetaPcmSize = g_Config.iZetaPCMRam == 0 ? 0x08000000 : 0x10000000;
@@ -751,6 +755,8 @@ static bool CPU_Init(FileLoader *fileLoader, IdentifiedFileType type, std::strin
 }
 
 void CPU_Shutdown(bool success) {
+	g_Config.bZetaBgmGameRunning = false;
+	System_Notify(SystemNotification::ZETA_BGM_UPDATE);
 	// Held across the whole teardown, not just Memory::Shutdown() further down. Everything below
 	// frees state the debugger UIs read from other threads - kernel objects, the symbol map, the
 	// memory map - and this is the lock they take to be sure none of it goes away mid-read. See

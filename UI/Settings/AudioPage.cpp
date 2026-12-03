@@ -25,6 +25,8 @@
 #include "Common/Log.h"
 #include "Common/StringUtils.h"
 #include "Common/System/System.h"
+#include "Common/System/Request.h"
+#include "Common/UI/ViewGroup.h"
 #include "Common/TimeUtil.h"
 #include "Common/UI/Root.h"
 #include "Common/UI/View.h"
@@ -94,6 +96,33 @@ void BuildAudioSettings(SettingsPage *page) {
 	});
 
 	page->Setting(&g_Config.iGamePreviewVolume);
+
+	page->Header("Background music");
+	page->Setting(&g_Config.bZetaBgm).OnChange([](UI::EventParams &e) {
+		System_Notify(SystemNotification::ZETA_BGM_UPDATE);
+	});
+	{
+		SettingsPageHost *zetaHost = page->Host();
+		page->Custom("Choose song", [zetaHost](UI::ViewGroup *parent) {
+			UI::Choice *c = parent->Add(new UI::Choice(T(I18NCat::AUDIO, "Choose song")));
+			c->OnClick.Add([zetaHost](UI::EventParams &e) {
+				System_BrowseForFile(zetaHost->PageRequesterToken(), "Choose song", BrowseFileType::SOUND_EFFECT, [](std::string_view value, int) {
+					g_Config.sZetaBgmPath = std::string(value);
+					g_Config.bZetaBgm = true;
+					System_Notify(SystemNotification::ZETA_BGM_UPDATE);
+				});
+			});
+			return c;
+		});
+	}
+	page->Setting(&g_Config.bZetaBgmLoop).Enabled(&g_Config.bZetaBgm).OnChange([](UI::EventParams &e) {
+		System_Notify(SystemNotification::ZETA_BGM_UPDATE);
+	});
+	page->Setting(&g_Config.iZetaBgmVolume).Enabled(&g_Config.bZetaBgm).OnChange([](UI::EventParams &e) {
+		System_Notify(SystemNotification::ZETA_BGM_UPDATE);
+	});
+	page->Setting(&g_Config.iZetaBgmGameMode).Enabled(&g_Config.bZetaBgm);
+	page->Header();
 #ifdef PPSSPP_HAS_MUTE_ON_LOST_FOCUS
 	page->Setting(&g_Config.bMuteOnLostFocus);
 #endif
