@@ -370,6 +370,7 @@ static constexpr ConfigSetting generalSettings[] = {
 		.Label(I18NCat::AUDIO, "UI sound"),
 	ConfigSetting("ZetaBgm", SETTING(g_Config, bZetaBgm), false, CfgFlag::DEFAULT).Label(I18NCat::AUDIO, "Background music"),
 	ConfigSetting("ZetaBgmPath", SETTING(g_Config, sZetaBgmPath), "", CfgFlag::DEFAULT),
+	ConfigSetting("ZetaBgmName", SETTING(g_Config, sZetaBgmName), "", CfgFlag::DEFAULT),
 	ConfigSetting("ZetaBgmLoop", SETTING(g_Config, bZetaBgmLoop), true, CfgFlag::DEFAULT).Label(I18NCat::AUDIO, "Loop"),
 	ConfigSetting("ZetaBgmVolume", SETTING(g_Config, iZetaBgmVolume), 2, CfgFlag::DEFAULT).Label(I18NCat::AUDIO, "Music volume").Choices(zetaBgmVolumeNames),
 	ConfigSetting("ZetaBgmGameMode", SETTING(g_Config, iZetaBgmGameMode), 0, CfgFlag::PER_GAME).Label(I18NCat::AUDIO, "Background music in game").Choices(zetaBgmGameModeNames),

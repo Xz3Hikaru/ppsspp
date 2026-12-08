@@ -27,6 +27,8 @@
 #include "Common/System/System.h"
 #include "Common/System/Request.h"
 #include "Common/UI/ViewGroup.h"
+#include "Common/File/FileUtil.h"
+#include "Common/File/Path.h"
 #include "Common/TimeUtil.h"
 #include "Common/UI/Root.h"
 #include "Common/UI/View.h"
@@ -105,10 +107,20 @@ void BuildAudioSettings(SettingsPage *page) {
 		SettingsPageHost *zetaHost = page->Host();
 		page->Custom("Choose song", [zetaHost](UI::ViewGroup *parent) {
 			UI::Choice *c = parent->Add(new UI::Choice(T(I18NCat::AUDIO, "Choose song")));
+			if (!g_Config.sZetaBgmName.empty()) parent->Add(new UI::TextView(g_Config.sZetaBgmName, UI::ALIGN_HCENTER, true));
 			c->OnClick.Add([zetaHost](UI::EventParams &e) {
-				System_BrowseForFile(zetaHost->PageRequesterToken(), "Choose song", BrowseFileType::SOUND_EFFECT, [](std::string_view value, int) {
+				System_BrowseForFile(zetaHost->PageRequesterToken(), "Choose song", BrowseFileType::SOUND_EFFECT, [zetaHost](std::string_view value, int) {
 					g_Config.sZetaBgmPath = std::string(value);
+				{
+					Path zetaPath{std::string(value)};
+					std::string zetaName = zetaPath.GetFilename();
+					File::FileInfo zetaInfo;
+					if (File::GetFileInfo(zetaPath, &zetaInfo) && !zetaInfo.name.empty())
+						zetaName = zetaInfo.name;
+					g_Config.sZetaBgmName = zetaName;
+				}
 					g_Config.bZetaBgm = true;
+				zetaHost->RecreatePageViews();
 					System_Notify(SystemNotification::ZETA_BGM_UPDATE);
 				});
 			});

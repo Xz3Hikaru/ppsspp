@@ -709,6 +709,7 @@ public:
 	int iZetaBgmVolume = 2;
 	int iZetaBgmGameMode = 0;
 	std::string sZetaBgmPath;
+	std::string sZetaBgmName;
 	bool bZetaBgmGameRunning = false;
 	int iFirmwareVersion;
 	bool bBypassOSKWithKeyboard;
