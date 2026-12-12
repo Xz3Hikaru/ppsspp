@@ -318,7 +318,10 @@ void BuildGraphicsSettings(SettingsPage *page) {
 		page->Setting(&g_Config.iAnalogAltSpeedPercent);
 	}
 	page->Setting(&g_Config.iLimitFrameRateTo30).Hint({I18NCat::GRAPHICS, "LimitFrameRateTo30 Tip", "Some games run better if limited to 30 fps. Auto is recommended, Always can cause problems in some games."});
-	page->Setting(&g_Config.bZetaFps60).Hint({I18NCat::GRAPHICS, "ZetaFps60 Tip", "If you experience FPS bugs, I recommend using this."});
+	page->Setting(&g_Config.iZetaFps60Mode).Hint({I18NCat::GRAPHICS, "ZetaFps60 Tip", "Skips frames for smoother play. 60 FPS is not guaranteed."}).OnChange([](UI::EventParams &e) {
+		System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
+		System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+	});
 
 	page->Header();
 	page->Link({I18NCat::GRAPHICS, "Speed Hacks"}, I18NCat::GRAPHICS, &BuildSpeedHacksPage).Hint({I18NCat::GRAPHICS, "SpeedHacksHint", "These settings can cause rendering errors"});

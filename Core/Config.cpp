@@ -1001,7 +1001,7 @@ static constexpr ConfigSetting graphicsSettings[] = {
 		.Label(I18NCat::GRAPHICS, "Frame Skipping").Choices(frameSkipNames),
 	ConfigSetting("AutoFrameSkip", SETTING(g_Config, bAutoFrameSkip), false, CfgFlag::PER_GAME | CfgFlag::REPORT)
 		.Label(I18NCat::GRAPHICS, "Auto FrameSkip").OnChanged(&OnAutoFrameSkipChanged),
-	ConfigSetting("ZetaFps60", SETTING(g_Config, bZetaFps60), false, CfgFlag::PER_GAME).Label(I18NCat::GRAPHICS, "60Fps Patch"),
+	ConfigSetting("ZetaFps60Mode", SETTING(g_Config, iZetaFps60Mode), 0, CfgFlag::PER_GAME).Label(I18NCat::GRAPHICS, "60Fps Patch").Choices(zetaFps60ModeNames),
 	ConfigSetting("StereoRendering", SETTING(g_Config, bStereoRendering), false, CfgFlag::PER_GAME)
 		.Label(I18NCat::GRAPHICS, "Stereo rendering"),
 	ConfigSetting("StereoToMonoShader", SETTING(g_Config, sStereoToMonoShader), "RedBlue", CfgFlag::PER_GAME),

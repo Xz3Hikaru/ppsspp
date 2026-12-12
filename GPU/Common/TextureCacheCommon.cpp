@@ -1529,7 +1529,7 @@ bool TextureCacheCommon::GetFramebufferTextureDebug(const VirtualFramebuffer *vf
 }
 
 void TextureCacheCommon::NotifyConfigChanged() {
-	int scaleFactor = g_Config.iTexScalingLevel;
+	int scaleFactor = g_Config.iZetaFps60Mode == 2 ? 1 : g_Config.iTexScalingLevel;
 
 	// Just in case, small display with auto resolution or something.
 	if (scaleFactor <= 0) {

@@ -16,6 +16,7 @@
 // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
 
 #pragma once
+inline constexpr const char *zetaFps60ModeNames[] = { "Off", "Standard phone", "Low-end phone" };
 inline constexpr const char *zetaPcmRamNames[] = { "128 MB", "256 MB" };
 inline constexpr const char *zetaBgmVolumeNames[] = { "20%", "40%", "60%", "80%", "100%" };
 inline constexpr const char *zetaBgmGameModeNames[] = { "Menu only", "Mix with game audio" };
@@ -703,7 +704,7 @@ public:
 	int iPSPModel;
 	bool bZetaPCM = false;
 	int iZetaPCMRam = 1;
-	bool bZetaFps60 = false;
+	int iZetaFps60Mode = 0;  // 0=off, 1=standard phone, 2=low-end phone
 	bool bZetaBgm = false;
 	bool bZetaBgmLoop = true;
 	int iZetaBgmVolume = 2;
