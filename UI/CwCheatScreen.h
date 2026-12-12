@@ -63,9 +63,10 @@ protected:
 
 private:
 	void OnCheckBox(int index);
-	bool ImportCheats(const Path &cheatFile, int *cheatsFound);
+	bool ImportCheats(const Path &cheatFile, int *cheatsFound, bool only60 = false);
+	bool zeta60Pending_ = false;
 
-	void ImportAndReport(const Path &cheatFile);
+	void ImportAndReport(const Path &cheatFile, bool only60 = false);
 
 	enum { INDEX_ALL = -1 };
 	bool HasCheatWithName(const std::string &name);

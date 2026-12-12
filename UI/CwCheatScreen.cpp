@@ -230,6 +230,15 @@ void CwCheatScreen::CreateSettingsViews(UI::ViewGroup *leftColumn, bool inPopup)
 		screenManager()->push(new CwCheatDownloadPopupScreen());
 	});
 
+	importGroup->Add(new Choice(cw->T("Get 60 FPS codes")))->OnClick.Add([this](UI::EventParams &) {
+		if (downloadRequest_) {
+			return;
+		}
+		zeta60Pending_ = true;
+		downloadRequest_ = g_DownloadManager.StartDownload("https://raw.githubusercontent.com/Saramagrean/CWCheat-Database-Plus-/master/cheat.db",
+			GetSysDirectory(DIRECTORY_CHEATS) / "cheat_zeta60.db", http::RequestFlags::ProgressBar, nullptr, "cheatdbdownload");
+	});
+
 	Path cheatPath = GetGlobalCheatFilePath();
 
 	std::string root = GetSysDirectory(DIRECTORY_MEMSTICK_ROOT).ToString();
@@ -376,7 +385,11 @@ void CwCheatScreen::update() {
 	}
 
 	if (downloadRequest_ && downloadRequest_->Done()) {
-		if (!downloadRequest_->Failed()) {
+		const bool zeta60 = zeta60Pending_;
+		zeta60Pending_ = false;
+		if (zeta60 && !downloadRequest_->Failed()) {
+			ImportAndReport(GetSysDirectory(DIRECTORY_CHEATS) / "cheat_zeta60.db", true);
+		} else if (!downloadRequest_->Failed()) {
 			INFO_LOG(Log::CwCheats, "Cheat database downloaded successfully to %s.", GetGlobalCheatFilePath().ToVisualString().c_str());
 			RecreateViews();
 		} else {
@@ -441,9 +454,9 @@ static char *GetLineNoNewline(char *temp, int sz, FILE *fp) {
 	return line;
 }
 
-void CwCheatScreen::ImportAndReport(const Path &cheatFile) {
+void CwCheatScreen::ImportAndReport(const Path &cheatFile, bool only60) {
 	int cheatCount = 0;
-	if (!ImportCheats(cheatFile, &cheatCount)) {
+	if (!ImportCheats(cheatFile, &cheatCount, only60)) {
 		// Show an error message?
 		if (!File::Exists(cheatFile)) {
 			auto er = GetI18NCategory(I18NCat::ERRORS);
@@ -489,7 +502,7 @@ void CwCheatScreen::OnImportCheat(UI::EventParams &params) {
 	ImportAndReport(importPath);
 }
 
-bool CwCheatScreen::ImportCheats(const Path &cheatFile, int *cheatsFound) {
+bool CwCheatScreen::ImportCheats(const Path &cheatFile, int *cheatsFound, bool only60) {
 	if (gameID_.length() != 9 || !engine_) {
 		WARN_LOG(Log::CwCheats, "CWCHEAT: Incorrect ID(%s) - can't import cheats.", gameID_.c_str());
 		return false;
@@ -527,6 +540,15 @@ bool CwCheatScreen::ImportCheats(const Path &cheatFile, int *cheatsFound) {
 			// throw std::out_of_range, uncaught here, crashing the whole app.
 			std::string lineStr(line);
 			parseCheatEntry = lineStr.size() < 4 || !HasCheatWithName(lineStr.substr(4));
+			if (only60) {
+				std::string upper = lineStr;
+				for (char &ch : upper) {
+					if (ch >= 'a' && ch <= 'z') ch -= 32;
+				}
+				if (upper.find("60 FPS") == std::string::npos && upper.find("60FPS") == std::string::npos) {
+					parseCheatEntry = false;
+				}
+			}
 		}
 
 		if (!parseGameEntry) {
@@ -547,6 +569,10 @@ bool CwCheatScreen::ImportCheats(const Path &cheatFile, int *cheatsFound) {
 		}
 	}
 	fclose(in);
+
+	if (only60 && *cheatsFound == 0) {
+		return true;
+	}
 
 	std::string title2;
 	// Hmm, this probably gets confused about BOMs?
