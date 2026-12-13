@@ -306,6 +306,11 @@ int SettingsPagesDialogScreen::OpenRequestedPage() {
 		if (tab.tag != openTabTag_) {
 			continue;
 		}
+		if (openLinkKey_.empty()) {
+			pendingTab_ = t;
+			opened = t;
+			continue;
+		}
 		SettingsPage page(tab.cat, this);
 		tab.build(&page);
 		for (int i = 0; i < (int)page.Items().size(); i++) {
