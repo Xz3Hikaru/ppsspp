@@ -18,6 +18,10 @@
 #include <algorithm>
 #include <cmath>
 #include <ctime>
+#include <cstdint>
+#include "Common/File/DiskFree.h"
+#include "Common/TimeUtil.h"
+#include "UI/GameButton.h"
 #include <sstream>
 
 #include "ppsspp_config.h"
@@ -434,6 +438,7 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
 
 void MainScreen::CreateViews() {
 	zetaClock_ = nullptr;
+	zetaInfo_ = nullptr;
 	g_Config.bZetaBgmGameRunning = false;
 	System_Notify(SystemNotification::ZETA_BGM_UPDATE);
 	// Information in the top left.
@@ -582,6 +587,71 @@ void MainScreen::CreateViews() {
 		LinearLayout *rootLayout = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(1.0f));
 		leftColumn->ReplaceLayoutParams(new LinearLayoutParams(1.0f));
 		rootLayout->Add(bar);
+
+		// ZetaPSP B2b: deretan game ala konsol
+		{
+			const float tileW = 144.0f * g_Config.fGameGridScale;
+			const float tileH = 80.0f * g_Config.fGameGridScale;
+			auto tile = [=]() { return new LinearLayoutParams(tileW, tileH); };
+
+			ScrollView *rowScroll = new ScrollView(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(12, 8, 12, 0)));
+			LinearLayout *row = rowScroll->Add(new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT)));
+			row->SetSpacing(8.0f);
+
+			const std::string channelUrl = "https://youtube.com/@zetamodder";
+			row->Add(new Choice("YouTube", tile()))->OnClick.Add([channelUrl](UI::EventParams &) {
+				if (channelUrl.empty()) {
+					auto mm2 = GetI18NCategory(I18NCat::MAINMENU);
+					g_OSD.Show(OSDType::MESSAGE_INFO, mm2->T("Coming soon"));
+				} else {
+					System_LaunchUrl(LaunchUrlType::BROWSER_URL, channelUrl.c_str());
+				}
+			});
+
+			const std::vector<std::string> recent = g_recentFiles.GetRecentFiles();
+			int shown = 0;
+			for (const std::string &file : recent) {
+				if (shown++ >= 10) {
+					break;
+				}
+				GameButton *game = row->Add(new GameButton(GameButtonType::Game, Path(file), GameBrowserViewMode::GRID, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT)));
+				game->OnClick.Add([this, file](UI::EventParams &) {
+					LaunchFile(screenManager(), nullptr, Path(file));
+				});
+				game->OnHoldClick.Handle(this, &MainScreen::OnGameSelected);
+				game->OnHighlight.Add([this, file](UI::EventParams &) {
+					zetaFocusPath_ = Path(file);
+				});
+			}
+			zetaFocusPath_ = recent.empty() ? Path() : Path(recent[0]);
+
+			if (recent.size() > 1) {
+				row->Add(new Choice(mm->T("Random"), tile()))->OnClick.Add([this, recent](UI::EventParams &) {
+					const size_t pick = (size_t)(time_now_d() * 1000.0) % recent.size();
+					LaunchFile(screenManager(), nullptr, Path(recent[pick]));
+				});
+			}
+			if (System_GetPropertyBool(SYSPROP_HAS_FOLDER_BROWSER)) {
+				row->Add(new Choice(std::string("+ ") + std::string(mm->T("Add folder")), tile()))->OnClick.Add([this](UI::EventParams &) {
+					auto mm2 = GetI18NCategory(I18NCat::MAINMENU);
+					System_BrowseForFolder(GetRequesterToken(), mm2->T("Choose folder"), g_Config.currentDirectory, [this](std::string_view folder, int) {
+						g_Config.currentDirectory = Path(std::string(folder));
+						RecreateViews();
+					});
+				});
+			}
+			rootLayout->Add(rowScroll);
+
+			zetaFreeText_.clear();
+			int64_t space = 0;
+			if (free_disk_space(GetSysDirectory(DIRECTORY_PSP), space) && space >= 0) {
+				char text[64];
+				snprintf(text, sizeof(text), "%.1f GB", (double)space / (1024.0 * 1024.0 * 1024.0));
+				zetaFreeText_ = std::string(mm->T("Free space")) + ": " + text;
+			}
+			zetaInfo_ = rootLayout->Add(new TextView(zetaFreeText_, ALIGN_LEFT, false, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(16, 6, 16, 2))));
+		}
+
 		rootLayout->Add(leftColumn);
 		root_->Add(rootLayout);
 	}
@@ -726,6 +796,21 @@ void MainScreen::update() {
 		char text[24];
 		snprintf(text, sizeof(text), "%02d:%02d %s", t->tm_hour, t->tm_min, zoneNames[zone]);
 		zetaClock_->SetText(text);
+	}
+
+	if (zetaInfo_ && !zetaFocusPath_.empty()) {
+		std::shared_ptr<GameInfo> ginfo = g_gameInfoCache->GetInfo(nullptr, zetaFocusPath_, GameInfoFlags::PARAM_SFO);
+		if (ginfo->Ready(GameInfoFlags::PARAM_SFO)) {
+			std::string line = ginfo->GetTitle();
+			std::string played;
+			if (g_Config.TimeTracker().GetPlayedTimeString(ginfo->id, &played)) {
+				line += "  |  " + played;
+			}
+			if (!zetaFreeText_.empty()) {
+				line += "  |  " + zetaFreeText_;
+			}
+			zetaInfo_->SetText(line);
+		}
 	}
 
 	if (packGeneration_ != GamePacker::Generation()) {

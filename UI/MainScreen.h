@@ -83,6 +83,9 @@ protected:
 
 	UI::TabHolder *tabHolder_ = nullptr;
 	UI::TextView *zetaClock_ = nullptr;
+	UI::TextView *zetaInfo_ = nullptr;
+	Path zetaFocusPath_;
+	std::string zetaFreeText_;
 
 	Path restoreFocusGamePath_;
 	std::vector<GameBrowser *> gameBrowsers_;
