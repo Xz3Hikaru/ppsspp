@@ -22,6 +22,9 @@
 #include "Common/File/DiskFree.h"
 #include "Common/TimeUtil.h"
 #include "UI/GameButton.h"
+#include "Common/File/DirListing.h"
+#include "Common/File/FileUtil.h"
+#include "Common/Render/ManagedTexture.h"
 #include <sstream>
 
 #include "ppsspp_config.h"
@@ -436,9 +439,41 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
 	}
 }
 
+static int g_zetaView = 0;  // 0 = beranda, 1 = daftar
+static int g_zetaTab = 0;
+
+// Kotak YouTube dengan logo channel (assets/zeta_channel.png)
+class ZetaLogoButton : public UI::Choice {
+public:
+	ZetaLogoButton(UI::LayoutParams *params) : UI::Choice("YouTube", params) {}
+	~ZetaLogoButton() {
+		if (logo_) logo_->Release();
+	}
+	void Draw(UIContext &dc) override {
+		if (!tried_) {
+			tried_ = true;
+			logo_ = CreateTextureFromFile(dc.GetDrawContext(), "zeta_channel.png", ImageFileType::DETECT, true);
+		}
+		if (!logo_) {
+			UI::Choice::Draw(dc);
+			return;
+		}
+		dc.Flush();
+		dc.GetDrawContext()->BindTexture(0, logo_);
+		const float grow = HasFocus() ? 4.0f : 0.0f;
+		dc.Draw()->DrawTexRect(bounds_.x - grow, bounds_.y - grow, bounds_.x2() + grow, bounds_.y2() + grow, 0, 0, 1, 1, 0xFFFFFFFF);
+		dc.Flush();
+		dc.RebindTexture();
+	}
+private:
+	Draw::Texture *logo_ = nullptr;
+	bool tried_ = false;
+};
+
 void MainScreen::CreateViews() {
 	zetaClock_ = nullptr;
 	zetaInfo_ = nullptr;
+	zetaTitle_ = nullptr;
 	g_Config.bZetaBgmGameRunning = false;
 	System_Notify(SystemNotification::ZETA_BGM_UPDATE);
 	// Information in the top left.
@@ -561,78 +596,86 @@ void MainScreen::CreateViews() {
 
 		// no space for a fullscreen button!
 	} else {
-		// ZetaPSP: bar atas, tanpa kolom kanan dan tanpa Exit.
+		// ZetaPSP: beranda ala konsol
 		LinearLayout *bar = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(12, 8, 12, 0)));
-		bar->SetSpacing(8.0f);
-		auto barItem = []() { return new LinearLayoutParams(WRAP_CONTENT, 64.0f); };
-
-		bar->Add(new Choice(mm->T("Credits"), barItem()))->OnClick.Handle(this, &MainScreen::OnCredits);
+		bar->SetSpacing(4.0f);
+		auto item = []() { return new LinearLayoutParams(WRAP_CONTENT, 56.0f); };
+		auto view = [this](int v, int tab) {
+			g_zetaView = v;
+			g_zetaTab = tab;
+			RecreateViews();
+		};
+		bar->Add(new Choice("Game", item()))->OnClick.Add([view](UI::EventParams &) { view(0, 0); });
+		bar->Add(new Choice(mm->T("Recent"), item()))->OnClick.Add([view](UI::EventParams &) { view(1, 0); });
+		bar->Add(new Choice(mm->T("Credits"), item()))->OnClick.Handle(this, &MainScreen::OnCredits);
 		if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
-			bar->Add(new Choice(mm->T("Load", "Load..."), barItem()))->OnClick.Handle(this, &MainScreen::OnLoadFile);
+			bar->Add(new Choice(mm->T("Load", "Load..."), item()))->OnClick.Handle(this, &MainScreen::OnLoadFile);
 		}
-		bar->Add(new Choice(mm->T("Connection"), barItem()))->OnClick.Add([this](UI::EventParams &) {
+		bar->Add(new Choice("Homebrew", item()))->OnClick.Add([view](UI::EventParams &) { view(1, 2); });
+		bar->Add(new Choice(mm->T("Connection"), item()))->OnClick.Add([this](UI::EventParams &) {
 			GameSettingsScreen *settings = new GameSettingsScreen(Path());
 			settings->OpenNetworking();
 			screenManager()->push(settings);
 		});
-
 		bar->Add(new Spacer(0.0f, new LinearLayoutParams(1.0f)));
-		bar->Add(new Choice("?", barItem()))->OnClick.Add([](UI::EventParams &) {
+		bar->Add(new Choice("?", item()))->OnClick.Add([](UI::EventParams &) {
 			auto mm2 = GetI18NCategory(I18NCat::MAINMENU);
 			g_OSD.Show(OSDType::MESSAGE_INFO, mm2->T("Coming soon"));
 		});
-		bar->Add(new Choice(ImageID("I_GEAR"), barItem()))->OnClick.Handle(this, &MainScreen::OnGameSettings);
-		zetaClock_ = bar->Add(new TextView("", ALIGN_VCENTER, false, new LinearLayoutParams(150.0f, WRAP_CONTENT, 0.0f, UI::Gravity::G_VCENTER)));
+		bar->Add(new Choice(ImageID("I_GEAR"), item()))->OnClick.Handle(this, &MainScreen::OnGameSettings);
+		zetaClock_ = bar->Add(new TextView("", ALIGN_VCENTER, false, new LinearLayoutParams(140.0f, WRAP_CONTENT, 0.0f, UI::Gravity::G_VCENTER)));
 
 		LinearLayout *rootLayout = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(1.0f));
-		leftColumn->ReplaceLayoutParams(new LinearLayoutParams(1.0f));
 		rootLayout->Add(bar);
+		leftColumn->ReplaceLayoutParams(new LinearLayoutParams(1.0f));
+		rootLayout->Add(leftColumn);
+		root_->Add(rootLayout);
 
-		// ZetaPSP B2b: deretan game ala konsol
-		{
-			const float tileW = 144.0f * g_Config.fGameGridScale;
-			const float tileH = 80.0f * g_Config.fGameGridScale;
-			auto tile = [=]() { return new LinearLayoutParams(tileW, tileH); };
+		if (g_zetaView == 1) {
+			tabHolder_->SetCurrentTab(g_zetaTab, true);
+		} else {
+			leftColumn->SetVisibility(V_GONE);
 
-			ScrollView *rowScroll = new ScrollView(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(12, 8, 12, 0)));
+			// Riwayat main dulu, lalu isi folder game
+			std::vector<std::string> games = g_recentFiles.GetRecentFiles();
+			std::vector<File::FileInfo> found;
+			File::GetFilesInDir(g_Config.currentDirectory, &found, "iso:cso:chd:pbp:");
+			for (const auto &info : found) {
+				if (info.isDirectory && !File::Exists(info.fullName / "EBOOT.PBP")) {
+					continue;
+				}
+				const std::string path = info.fullName.ToString();
+				if (std::find(games.begin(), games.end(), path) == games.end()) {
+					games.push_back(path);
+				}
+			}
+			if (games.size() > 30) {
+				games.resize(30);
+			}
+
+			ScrollView *rowScroll = new ScrollView(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(12, 16, 12, 0)));
 			LinearLayout *row = rowScroll->Add(new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT)));
-			row->SetSpacing(8.0f);
-
+			row->SetSpacing(10.0f);
 			const std::string channelUrl = "https://youtube.com/@zetamodder";
-			row->Add(new Choice("YouTube", tile()))->OnClick.Add([channelUrl](UI::EventParams &) {
-				if (channelUrl.empty()) {
-					auto mm2 = GetI18NCategory(I18NCat::MAINMENU);
-					g_OSD.Show(OSDType::MESSAGE_INFO, mm2->T("Coming soon"));
-				} else {
-					System_LaunchUrl(LaunchUrlType::BROWSER_URL, channelUrl.c_str());
-				}
+			row->Add(new ZetaLogoButton(new LinearLayoutParams(100.0f, 100.0f)))->OnClick.Add([channelUrl](UI::EventParams &) {
+				System_LaunchUrl(LaunchUrlType::BROWSER_URL, channelUrl.c_str());
 			});
-
-			const std::vector<std::string> recent = g_recentFiles.GetRecentFiles();
-			int shown = 0;
-			for (const std::string &file : recent) {
-				if (shown++ >= 10) {
-					break;
-				}
-				GameButton *game = row->Add(new GameButton(GameButtonType::Game, Path(file), GameBrowserViewMode::GRID, new LinearLayoutParams(WRAP_CONTENT, WRAP_CONTENT)));
+			zetaFocusPath_ = games.empty() ? Path() : Path(games[0]);
+			for (const std::string &file : games) {
+				GameButton *game = row->Add(new GameButton(GameButtonType::Game, Path(file), GameBrowserViewMode::GRID, new LinearLayoutParams(216.0f, 120.0f)));
+				// Ketuk pertama memilih, ketuk kedua memainkan
 				game->OnClick.Add([this, file](UI::EventParams &) {
-					LaunchFile(screenManager(), nullptr, Path(file));
+					if (zetaFocusPath_ == Path(file)) {
+						LaunchFile(screenManager(), nullptr, Path(file));
+					} else {
+						zetaFocusPath_ = Path(file);
+					}
 				});
 				game->OnHoldClick.Handle(this, &MainScreen::OnGameSelected);
-				game->OnHighlight.Add([this, file](UI::EventParams &) {
-					zetaFocusPath_ = Path(file);
-				});
-			}
-			zetaFocusPath_ = recent.empty() ? Path() : Path(recent[0]);
-
-			if (recent.size() > 1) {
-				row->Add(new Choice(mm->T("Random"), tile()))->OnClick.Add([this, recent](UI::EventParams &) {
-					const size_t pick = (size_t)(time_now_d() * 1000.0) % recent.size();
-					LaunchFile(screenManager(), nullptr, Path(recent[pick]));
-				});
+				game->OnHighlight.Add([this, file](UI::EventParams &) { zetaFocusPath_ = Path(file); });
 			}
 			if (System_GetPropertyBool(SYSPROP_HAS_FOLDER_BROWSER)) {
-				row->Add(new Choice(std::string("+ ") + std::string(mm->T("Add folder")), tile()))->OnClick.Add([this](UI::EventParams &) {
+				row->Add(new Choice("+", new LinearLayoutParams(120.0f, 120.0f)))->OnClick.Add([this](UI::EventParams &) {
 					auto mm2 = GetI18NCategory(I18NCat::MAINMENU);
 					System_BrowseForFolder(GetRequesterToken(), mm2->T("Choose folder"), g_Config.currentDirectory, [this](std::string_view folder, int) {
 						g_Config.currentDirectory = Path(std::string(folder));
@@ -641,6 +684,7 @@ void MainScreen::CreateViews() {
 				});
 			}
 			rootLayout->Add(rowScroll);
+			rootLayout->Add(new Spacer(0.0f, new LinearLayoutParams(1.0f)));
 
 			zetaFreeText_.clear();
 			int64_t space = 0;
@@ -649,11 +693,24 @@ void MainScreen::CreateViews() {
 				snprintf(text, sizeof(text), "%.1f GB", (double)space / (1024.0 * 1024.0 * 1024.0));
 				zetaFreeText_ = std::string(mm->T("Free space")) + ": " + text;
 			}
-			zetaInfo_ = rootLayout->Add(new TextView(zetaFreeText_, ALIGN_LEFT, false, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(16, 6, 16, 2))));
+			zetaTitle_ = rootLayout->Add(new TextView("", ALIGN_LEFT, false, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(24, 4, 24, 4))));
+			zetaTitle_->SetBig(true);
+			zetaInfo_ = rootLayout->Add(new TextView(zetaFreeText_, ALIGN_LEFT, false, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(24, 0, 24, 8))));
+			if (!games.empty()) {
+				LinearLayout *actions = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(24, 0, 24, 24)));
+				actions->SetSpacing(10.0f);
+				actions->Add(new Choice(mm->T("Play"), new LinearLayoutParams(220.0f, 60.0f)))->OnClick.Add([this](UI::EventParams &) {
+					if (!zetaFocusPath_.empty()) {
+						LaunchFile(screenManager(), nullptr, zetaFocusPath_);
+					}
+				});
+				actions->Add(new Choice(mm->T("Random"), new LinearLayoutParams(160.0f, 60.0f)))->OnClick.Add([this, games](UI::EventParams &) {
+					const size_t pick = (size_t)(time_now_d() * 1000.0) % games.size();
+					LaunchFile(screenManager(), nullptr, Path(games[pick]));
+				});
+				rootLayout->Add(actions);
+			}
 		}
-
-		rootLayout->Add(leftColumn);
-		root_->Add(rootLayout);
 	}
 
 	if (focusButton) {
@@ -798,10 +855,11 @@ void MainScreen::update() {
 		zetaClock_->SetText(text);
 	}
 
-	if (zetaInfo_ && !zetaFocusPath_.empty()) {
+	if (zetaInfo_ && zetaTitle_ && !zetaFocusPath_.empty()) {
 		std::shared_ptr<GameInfo> ginfo = g_gameInfoCache->GetInfo(nullptr, zetaFocusPath_, GameInfoFlags::PARAM_SFO);
 		if (ginfo->Ready(GameInfoFlags::PARAM_SFO)) {
-			std::string line = ginfo->GetTitle();
+			zetaTitle_->SetText(ginfo->GetTitle());
+			std::string line = ginfo->id;
 			std::string played;
 			if (g_Config.TimeTracker().GetPlayedTimeString(ginfo->id, &played)) {
 				line += "  |  " + played;

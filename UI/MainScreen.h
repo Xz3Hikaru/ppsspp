@@ -84,6 +84,7 @@ protected:
 	UI::TabHolder *tabHolder_ = nullptr;
 	UI::TextView *zetaClock_ = nullptr;
 	UI::TextView *zetaInfo_ = nullptr;
+	UI::TextView *zetaTitle_ = nullptr;
 	Path zetaFocusPath_;
 	std::string zetaFreeText_;
 
