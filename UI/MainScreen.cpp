@@ -485,9 +485,6 @@ public:
 	ZetaTile(const Path &path, const char *label, Path *focus, float size, float bigSize)
 		: UI::Clickable(new UI::LinearLayoutParams(UI::WRAP_CONTENT, UI::WRAP_CONTENT)),
 		  path_(path), label_(label), focus_(focus), size_(size), big_(bigSize) {}
-	~ZetaTile() {
-		if (logo_) logo_->Release();
-	}
 	void GetContentDimensions(const UIContext &dc, float &w, float &h) const override {
 		w = Selected() ? big_ : size_;
 		h = big_;
@@ -517,17 +514,14 @@ public:
 				ZetaRound(dc, b, radius, 0xD0402818);
 				if (info->Ready(GameInfoFlags::PARAM_SFO)) {
 					dc.PushScissor(b);
-					dc.DrawTextRect(theme.uiFontSmall, info->GetTitle(), b, 0xFFFFFFFF, ALIGN_CENTER);
+					dc.DrawTextRect(theme.uiFontTiny, info->GetTitle(), b.Expand(-4.0f), 0xFFFFFFFF, ALIGN_CENTER | FLAG_WRAP_TEXT);
 					dc.PopScissor();
 				}
 			}
 		} else if (label_ == "YT") {
-			if (!tried_) {
-				tried_ = true;
-				logo_ = CreateTextureFromFile(dc.GetDrawContext(), "zeta_channel.png", ImageFileType::DETECT, true);
-			}
-			if (logo_) {
-				ZetaRound(dc, b, radius, 0xFFFFFFFF, logo_);
+			Draw::Texture *logo = ZetaChannelLogo(dc);
+			if (logo) {
+				ZetaRound(dc, b, radius, 0xFFFFFFFF, logo);
 			} else {
 				ZetaRound(dc, b, radius, 0xFF2A20C0);
 				dc.DrawTextRect(theme.uiFont, "\xE2\x96\xB6 YT", b, 0xFFFFFFFF, ALIGN_CENTER);
@@ -545,8 +539,6 @@ private:
 	Path *focus_;
 	float size_;
 	float big_;
-	Draw::Texture *logo_ = nullptr;
-	bool tried_ = false;
 };
 
 // Tab teks di bar atas, dan tombol pil

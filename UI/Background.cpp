@@ -379,7 +379,23 @@ void UIBackgroundInit(UIContext &dc) {
 	}
 }
 
+static Draw::Texture *zetaLogo = nullptr;
+static bool zetaLogoTried = false;
+
+Draw::Texture *ZetaChannelLogo(UIContext &dc) {
+	if (!zetaLogoTried) {
+		zetaLogoTried = true;
+		zetaLogo = CreateTextureFromFile(dc.GetDrawContext(), "zeta_channel.png", ImageFileType::DETECT, true);
+	}
+	return zetaLogo;
+}
+
 void UIBackgroundShutdown() {
+	if (zetaLogo) {
+		zetaLogo->Release();
+		zetaLogo = nullptr;
+	}
+	zetaLogoTried = false;
 	if (bgTexture) {
 		bgTexture->Release();
 		bgTexture = nullptr;
