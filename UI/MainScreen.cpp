@@ -60,6 +60,10 @@
 #include "UI/InstallZipScreen.h"
 #include "UI/InstallPkgScreen.h"
 #include "UI/Background.h"
+#include "UI/CwCheatScreen.h"
+#include "UI/ControlMappingScreen.h"
+#include "Core/SaveState.h"
+#include "Core/ELF/ParamSFO.h"
 #include "UI/GameBrowser.h"
 #include "Core/Config.h"
 #include "Core/Loaders.h"
@@ -480,6 +484,8 @@ static void ZetaRound(UIContext &dc, const Bounds &b, float radius, uint32_t col
 }
 
 // Kotak game, homebrew, YouTube, atau tambah folder
+static uint32_t ZetaRingColor();
+
 class ZetaTile : public UI::Clickable {
 public:
 	ZetaTile(const Path &path, const char *label, Path *focus, float size, float bigSize)
@@ -497,7 +503,7 @@ public:
 		const float s = Selected() ? big_ : size_;
 		Bounds b(bounds_.x, bounds_.y, s, s);
 		if (Selected() || HasFocus()) {
-			ZetaRound(dc, b, s * 0.18f, 0xFFFFFFFF);
+			ZetaRound(dc, b, s * 0.18f, ZetaRingColor());
 			b = b.Expand(-4.0f);
 			ZetaRound(dc, b, s * 0.16f, 0xFF301C10);
 			b = b.Expand(-3.0f);
@@ -564,6 +570,192 @@ private:
 	uint32_t color_;
 	bool underline_;
 };
+
+// ZetaPSP XYZ MENU
+static const uint32_t zetaAccents[9] = {  // ABGR
+	0xFFFFFFFF, 0xFFFF8A2D, 0xFF6BC922, 0xFF1AD4FF, 0xFF1A8CFF, 0xFF3A3AE8, 0xFFD846D8, 0xFFE8D41F, 0xFF5A74FF,
+};
+
+static uint32_t ZetaAccent() {
+	return zetaAccents[std::clamp(g_Config.iZetaAccent, 0, 8)];
+}
+
+static uint32_t ZetaRingColor() {
+	return ZetaAccent();
+}
+
+class ZetaSwatch : public UI::Clickable {
+public:
+	ZetaSwatch(int index) : UI::Clickable(new UI::LinearLayoutParams(48.0f, 48.0f)), index_(index) {}
+	void Draw(UIContext &dc) override {
+		Bounds b = bounds_;
+		if (g_Config.iZetaAccent == index_ || HasFocus()) {
+			ZetaRound(dc, b, 24.0f, 0xFFFFFFFF);
+			b = b.Expand(-4.0f);
+		}
+		ZetaRound(dc, b, 24.0f, zetaAccents[index_]);
+	}
+private:
+	int index_;
+};
+
+class ZetaXyzScreen : public UIBaseDialogScreen {
+public:
+	ZetaXyzScreen(const Path &gamePath) : UIBaseDialogScreen(gamePath) {}
+	const char *tag() const override { return "ZetaXyz"; }
+
+protected:
+	void CreateViews() override {
+		using namespace UI;
+		root_ = new LinearLayout(ORIENT_HORIZONTAL);
+		LinearLayout *side = root_->Add(new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(220.0f, FILL_PARENT, Margins(16))));
+		side->SetSpacing(8.0f);
+		side->Add(new TextView("XYZ MENU"))->SetBig(true);
+		const char *names[3] = { "Tema", "Alat", "Segera hadir" };
+		for (int i = 0; i < 3; i++) {
+			const bool on = section_ == i;
+			side->Add(new ZetaText(names[i], 200.0f, 48.0f, on ? ZetaAccent() : 0, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
+				section_ = i;
+				RecreateViews();
+			});
+		}
+		side->Add(new ZetaText("Kembali", 200.0f, 48.0f, 0x40FFFFFF, 0xFFFFFFFF))->OnClick.Handle<UIScreen>(this, &UIScreen::OnBack);
+
+		ScrollView *scroll = root_->Add(new ScrollView(ORIENT_VERTICAL, new LinearLayoutParams(1.0f)));
+		LinearLayout *page = scroll->Add(new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(16))));
+		page->SetSpacing(10.0f);
+		if (section_ == 0) {
+			page->Add(new TextView("Warna aksen"));
+			LinearLayout *colors = page->Add(new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT)));
+			colors->SetSpacing(10.0f);
+			for (int i = 0; i < 9; i++) {
+				colors->Add(new ZetaSwatch(i))->OnClick.Add([this, i](EventParams &) {
+					g_Config.iZetaAccent = i;
+					RecreateViews();
+				});
+			}
+			page->Add(new TextView("Latar"));
+			LinearLayout *themes = page->Add(new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT)));
+			themes->SetSpacing(8.0f);
+			for (int i = 0; i <= 5; i++) {
+				const bool on = g_Config.iZetaTheme == i;
+				const std::string label = i == 0 ? std::string("Asli") : std::to_string(i);
+				themes->Add(new ZetaText(label, 72.0f, 48.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
+					g_Config.iZetaTheme = i;
+					UIBackgroundShutdown();
+					RecreateViews();
+				});
+			}
+		} else if (section_ == 1) {
+			auto button = [page](const char *text) {
+				return page->Add(new ZetaText(text, 320.0f, 48.0f, 0x40FFFFFF, 0xFFFFFFFF));
+			};
+			if (g_Config.bEnableWlan) {
+				page->Add(new TextView("Fast forward dan Cheat cuma untuk offline. Matikan jaringan dulu."));
+			} else if (!gamePath_.empty()) {
+				const bool fast = PSP_CoreParameter().fastForward;
+				button(fast ? "Fast forward: ON" : "Fast forward: OFF")->OnClick.Add([this](EventParams &) {
+					PSP_CoreParameter().fastForward = !PSP_CoreParameter().fastForward;
+					RecreateViews();
+				});
+				button("Simpan state")->OnClick.Add([](EventParams &) {
+					SaveState::SaveSlot(SaveState::GetGamePrefix(g_paramSFO), g_Config.iCurrentStateSlot, nullptr);
+					g_OSD.Show(OSDType::MESSAGE_INFO, "Menyimpan state...");
+				});
+				button("Muat state")->OnClick.Add([](EventParams &) {
+					SaveState::LoadSlot(SaveState::GetGamePrefix(g_paramSFO), g_Config.iCurrentStateSlot, nullptr);
+					g_OSD.Show(OSDType::MESSAGE_INFO, "Memuat state...");
+				});
+				const char *modes[3] = { "60Fps Patch: Mati", "60Fps Patch: HP Biasa", "60Fps Patch: HP Kentang" };
+				button(modes[std::clamp(g_Config.iZetaFps60Mode, 0, 2)])->OnClick.Add([this](EventParams &) {
+					g_Config.iZetaFps60Mode = (g_Config.iZetaFps60Mode + 1) % 3;
+					System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
+					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+					RecreateViews();
+				});
+				button("Frame Gen 60 FPS: ON/OFF")->OnClick.Add([this](EventParams &) {
+					const Path file = GetSysDirectory(DIRECTORY_CHEATS) / (g_paramSFO.GetDiscID() + ".ini");
+					std::string text;
+					File::ReadTextFileToString(file, &text);
+					// Kalau ada yang aktif, matikan semua. Kalau tidak, nyalakan satu yang pertama.
+					std::vector<size_t> codes;
+					bool active = false;
+					for (size_t pos = 0; pos < text.size();) {
+						size_t end = text.find('\n', pos);
+						if (end == std::string::npos) end = text.size();
+						const std::string line = text.substr(pos, end - pos);
+						if (line.size() > 3 && line.compare(0, 2, "_C") == 0 && (line.find("60 FPS") != std::string::npos || line.find("60FPS") != std::string::npos || line.find("60 fps") != std::string::npos)) {
+							codes.push_back(pos + 2);
+							active = active || line[2] != '0';
+						}
+						pos = end + 1;
+					}
+					if (codes.empty()) {
+						g_OSD.Show(OSDType::MESSAGE_INFO, "Belum ada kode. Tekan \"Ambil kode 60 FPS\" dulu.");
+						screenManager()->push(new CwCheatScreen(gamePath_));
+						return;
+					}
+					if (active) {
+						for (size_t at : codes) text[at] = '0';
+					} else {
+						text[codes[0]] = '1';
+						g_Config.bEnableCheats = true;
+					}
+					File::WriteStringToFile(true, text, file);
+					g_Config.bReloadCheats = true;
+					g_OSD.Show(OSDType::MESSAGE_INFO, active ? "Frame Gen mati" : "Frame Gen aktif");
+				});
+				const bool slow = PSP_CoreParameter().fpsLimit == FPSLimit::CUSTOM1;
+				button(slow ? "TAS slow motion: ON" : "TAS slow motion: OFF")->OnClick.Add([this](EventParams &) {
+					if (PSP_CoreParameter().fpsLimit == FPSLimit::CUSTOM1) {
+						PSP_CoreParameter().fpsLimit = FPSLimit::NORMAL;
+					} else {
+						g_Config.iAltSpeedPercent1 = 50;
+						PSP_CoreParameter().fpsLimit = FPSLimit::CUSTOM1;
+					}
+					RecreateViews();
+				});
+				button("Cheat")->OnClick.Add([this](EventParams &) {
+					g_Config.bEnableCheats = true;
+					screenManager()->push(new CwCheatScreen(gamePath_));
+				});
+			}
+			const bool fpsOn = (g_Config.iShowStatusFlags & (int)ShowStatusFlags::FPS_COUNTER) != 0;
+			button(fpsOn ? "Tampilkan FPS: ON" : "Tampilkan FPS: OFF")->OnClick.Add([this](EventParams &) {
+				g_Config.iShowStatusFlags ^= (int)ShowStatusFlags::FPS_COUNTER;
+				RecreateViews();
+			});
+			const std::string cpu = g_Config.iLockedCPUSpeed == 0 ? std::string("Kunci CPU: Otomatis") : "Kunci CPU: " + std::to_string(g_Config.iLockedCPUSpeed) + " MHz";
+			button(cpu.c_str())->OnClick.Add([this](EventParams &) {
+				const int speeds[4] = { 0, 222, 266, 333 };
+				int next = 0;
+				for (int i = 0; i < 4; i++) {
+					if (g_Config.iLockedCPUSpeed == speeds[i]) next = (i + 1) % 4;
+				}
+				g_Config.iLockedCPUSpeed = speeds[next];
+				g_OSD.Show(OSDType::MESSAGE_INFO, "Berlaku penuh setelah game dibuka ulang");
+				RecreateViews();
+			});
+			button("Atur tombol")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ControlMappingScreen(gamePath_));
+			});
+			button("Grafik dan shader")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new GameSettingsScreen(gamePath_));
+			});
+		} else {
+			page->Add(new TextView("Belum tersedia:"));
+			page->Add(new TextView("Gaya tombol, perekam kombo, rekam video"));
+			page->Add(new TextView("Hitbox, kamera bebas, AI tracking, auto dodge (diteliti per game)"));
+		}
+	}
+
+private:
+	int section_ = 0;
+};
+
+UIScreen *CreateZetaXyzScreen(const Path &gamePath) {
+	return new ZetaXyzScreen(gamePath);
+}
 
 void MainScreen::CreateViews() {
 	zetaClock_ = nullptr;
@@ -700,17 +892,20 @@ void MainScreen::CreateViews() {
 			g_zetaTab = tab;
 			RecreateViews();
 		};
-		bar->Add(new ZetaText("Game", 80.0f, 48.0f, 0, g_zetaView == 0 ? white : grey, g_zetaView == 0))->OnClick.Add([view](UI::EventParams &) { view(0, 0); });
-		bar->Add(new ZetaText(mm->T("Recent"), 100.0f, 48.0f, 0, grey, g_zetaView == 1 && g_zetaTab == 0))->OnClick.Add([view](UI::EventParams &) { view(1, 0); });
-		bar->Add(new ZetaText(mm->T("Credits"), 100.0f, 48.0f, 0, grey))->OnClick.Handle(this, &MainScreen::OnCredits);
+		bar->Add(new ZetaText("Game", 66.0f, 48.0f, 0, g_zetaView == 0 ? white : grey, g_zetaView == 0))->OnClick.Add([view](UI::EventParams &) { view(0, 0); });
+		bar->Add(new ZetaText(mm->T("Recent"), 90.0f, 48.0f, 0, grey, g_zetaView == 1 && g_zetaTab == 0))->OnClick.Add([view](UI::EventParams &) { view(1, 0); });
+		bar->Add(new ZetaText(mm->T("Credits"), 90.0f, 48.0f, 0, grey))->OnClick.Handle(this, &MainScreen::OnCredits);
 		if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
-			bar->Add(new ZetaText(mm->T("Load", "Load..."), 100.0f, 48.0f, 0, grey))->OnClick.Handle(this, &MainScreen::OnLoadFile);
+			bar->Add(new ZetaText(mm->T("Load", "Load..."), 84.0f, 48.0f, 0, grey))->OnClick.Handle(this, &MainScreen::OnLoadFile);
 		}
-		bar->Add(new ZetaText("Homebrew", 130.0f, 48.0f, 0, grey, g_zetaView == 1 && g_zetaTab == 2))->OnClick.Add([view](UI::EventParams &) { view(1, 2); });
-		bar->Add(new ZetaText(mm->T("Connection"), 140.0f, 48.0f, 0, grey))->OnClick.Add([this](UI::EventParams &) {
+		bar->Add(new ZetaText("Homebrew", 116.0f, 48.0f, 0, grey, g_zetaView == 1 && g_zetaTab == 2))->OnClick.Add([view](UI::EventParams &) { view(1, 2); });
+		bar->Add(new ZetaText(mm->T("Connection"), 124.0f, 48.0f, 0, grey))->OnClick.Add([this](UI::EventParams &) {
 			GameSettingsScreen *settings = new GameSettingsScreen(Path());
 			settings->OpenNetworking();
 			screenManager()->push(settings);
+		});
+		bar->Add(new ZetaText("XYZ", 60.0f, 48.0f, 0, grey))->OnClick.Add([this](UI::EventParams &) {
+			screenManager()->push(CreateZetaXyzScreen(Path()));
 		});
 		bar->Add(new Spacer(0.0f, new LinearLayoutParams(1.0f)));
 		bar->Add(new ZetaText("?", 48.0f, 48.0f, 0x50FFFFFF, white))->OnClick.Add([](UI::EventParams &) {

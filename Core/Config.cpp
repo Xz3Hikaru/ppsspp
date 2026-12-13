@@ -1529,6 +1529,7 @@ static constexpr ConfigSetting systemParamSettings[] = {
 	ConfigSetting("GameLanguage", SETTING(g_Config, iLanguage), -1, CfgFlag::PER_GAME | CfgFlag::REPORT)
 		.Label(I18NCat::PSPSETTINGS, "Game language").Choices(gameLanguageNames, -1),
 	ConfigSetting("ZetaTheme", SETTING(g_Config, iZetaTheme), 1, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "UI theme").Choices(zetaThemeNames),
+	ConfigSetting("ZetaAccent", SETTING(g_Config, iZetaAccent), 0, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTimeZone", SETTING(g_Config, iZetaTimeZone), 0, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "Time zone").Choices(zetaTimeZoneNames),
 	ConfigSetting("ParamTimeFormat", SETTING(g_Config, iTimeFormat), PSP_SYSTEMPARAM_TIME_FORMAT_24HR, CfgFlag::PER_GAME)
 		.Label(I18NCat::SYSTEM, "Time Format").Choices(paramTimeFormatNames),

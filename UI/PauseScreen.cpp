@@ -775,6 +775,9 @@ void GamePauseScreen::CreateViews() {
 			delGameConfig->SetEnabled(!bootPending_);
 		}
 	} else if (PSP_CoreParameter().fileType != IdentifiedFileType::PPSSPP_GE_DUMP) {
+		mainGroup->Add(new Choice("XYZ MENU"))->OnClick.Add([this](UI::EventParams &) {
+			screenManager()->push(CreateZetaXyzScreen(gamePath_));
+		});
 		mainGroup->Add(new Choice(pa->T("Settings"), ImageID("I_GEAR")))->OnClick.Handle(this, &GamePauseScreen::OnGameSettings);
 		Choice *createGameConfig = mainGroup->Add(new Choice(pa->T("Create Game Config"), ImageID("I_GEAR_STAR")));
 		createGameConfig->OnClick.Handle(this, &GamePauseScreen::OnCreateConfig);

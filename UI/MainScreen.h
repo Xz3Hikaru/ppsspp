@@ -39,6 +39,8 @@ struct HighlightedBackground {
 	double endTime;
 };
 
+UIScreen *CreateZetaXyzScreen(const Path &gamePath);
+
 class MainScreen : public UIBaseScreen {
 public:
 	MainScreen();
