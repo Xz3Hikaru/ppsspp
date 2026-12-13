@@ -104,6 +104,10 @@ void GameSettingsScreen::OpenDeveloperTools() {
 	OpenPage("GameSettingsTools", "Developer Tools");
 }
 
+void GameSettingsScreen::OpenNetworking() {
+	OpenPage("GameSettingsNetworking", "Networking");
+}
+
 void GameSettingsScreen::PreCreateViews() {
 	if (RecreatingForPageChange()) {
 		return;

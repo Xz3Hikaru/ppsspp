@@ -45,6 +45,7 @@ public:
 
 	// Opens on the developer tools page.
 	void OpenDeveloperTools();
+	void OpenNetworking();
 
 protected:
 	void dialogFinished(const Screen *dialog, DialogResult result) override;

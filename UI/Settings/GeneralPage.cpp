@@ -156,6 +156,10 @@ static void BuildUISettingsPage(SettingsPage *page) {
 
 	page->Header();
 	// The UI context is looked up when used, since it's recreated along with the graphics.
+	page->Setting(&g_Config.iZetaTheme).OnChange([](UI::EventParams &e) {
+		UIBackgroundShutdown();
+	});
+	page->Setting(&g_Config.iZetaTimeZone);
 	page->Setting(&g_Config.iUIScaleFactor).OnChange([host](UI::EventParams &e) {
 		const float dpiMul = UIScaleFactorToMultiplier(g_Config.iUIScaleFactor);
 		g_display.Recalculate(-1, -1, -1, -1, dpiMul);

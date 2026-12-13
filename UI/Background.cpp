@@ -363,6 +363,14 @@ static std::unique_ptr<Animation> g_Animation;
 static bool bgTextureInited = false;  // Separate variable because init could fail.
 
 void UIBackgroundInit(UIContext &dc) {
+	if (g_Config.iZetaTheme >= 1 && g_Config.iZetaTheme <= 5) {
+		char themeFile[32];
+		snprintf(themeFile, sizeof(themeFile), "zeta_theme%d.jpg", g_Config.iZetaTheme);
+		bgTexture = CreateTextureFromFile(dc.GetDrawContext(), themeFile, ImageFileType::DETECT, true);
+		if (bgTexture) {
+			return;
+		}
+	}
 	const Path bgPng = GetSysDirectory(DIRECTORY_SYSTEM) / "background.png";
 	const Path bgJpg = GetSysDirectory(DIRECTORY_SYSTEM) / "background.jpg";
 	if (File::Exists(bgPng) || File::Exists(bgJpg)) {

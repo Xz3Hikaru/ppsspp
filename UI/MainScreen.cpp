@@ -17,12 +17,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ctime>
 #include <sstream>
 
 #include "ppsspp_config.h"
 
 #include "Common/CPUDetect.h"
 #include "Common/System/System.h"
+#include "Common/System/OSD.h"
 #include "Common/UI/Root.h"
 #include "Common/UI/Context.h"
 #include "Common/UI/View.h"
@@ -431,6 +433,7 @@ void MainScreen::CreateMainButtons(UI::LinearLayout *parent, bool portrait) {
 }
 
 void MainScreen::CreateViews() {
+	zetaClock_ = nullptr;
 	g_Config.bZetaBgmGameRunning = false;
 	System_Notify(SystemNotification::ZETA_BGM_UPDATE);
 	// Information in the top left.
@@ -553,36 +556,34 @@ void MainScreen::CreateViews() {
 
 		// no space for a fullscreen button!
 	} else {
-		const Margins actionMenuMargins(0, 12, 12, 0);
-		ViewGroup *rightColumn = new ScrollView(ORIENT_VERTICAL, new LinearLayoutParams(320, FILL_PARENT, actionMenuMargins));
-		LinearLayout *rightColumnItems = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT));
-		rightColumnItems->SetSpacing(0.0f);
-		ViewGroup *logo = new LogoView(false, new LinearLayoutParams(FILL_PARENT, 80.0f));
+		// ZetaPSP: bar atas, tanpa kolom kanan dan tanpa Exit.
+		LinearLayout *bar = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(12, 8, 12, 0)));
+		bar->SetSpacing(8.0f);
+		auto barItem = []() { return new LinearLayoutParams(WRAP_CONTENT, 64.0f); };
 
-		if (System_GetPropertyInt(SYSPROP_DEVICE_TYPE) == DEVICE_TYPE_DESKTOP) {
-			auto gr = GetI18NCategory(I18NCat::GRAPHICS);
-			Button *fullscreenButton = logo->Add(new Button("", ImageID(), new AnchorLayoutParams(52, 52, NONE, 0, 0, NONE, Centering::None)));
-			fullscreenButton->SetIgnoreText(true);
-			fullscreenButton->OnClick.Add([](UI::EventParams &e) {
-				g_Config.bFullScreen = !g_Config.bFullScreen;
-				System_ApplyFullscreenState();
-			});
-			fullscreenButton->SetImageIDFunc([]() {
-				return g_Config.bFullScreen ? ImageID("I_RESTORE") : ImageID("I_FULLSCREEN");
-			});
-			fullscreenButton->SetRoundCorners();
+		bar->Add(new Choice(mm->T("Credits"), barItem()))->OnClick.Handle(this, &MainScreen::OnCredits);
+		if (System_GetPropertyBool(SYSPROP_HAS_FILE_BROWSER)) {
+			bar->Add(new Choice(mm->T("Load", "Load..."), barItem()))->OnClick.Handle(this, &MainScreen::OnLoadFile);
 		}
-		rightColumnItems->Add(logo);
+		bar->Add(new Choice(mm->T("Connection"), barItem()))->OnClick.Add([this](UI::EventParams &) {
+			GameSettingsScreen *settings = new GameSettingsScreen(Path());
+			settings->OpenNetworking();
+			screenManager()->push(settings);
+		});
 
-		LinearLayout *rightColumnChoices = rightColumnItems;
-		CreateMainButtons(rightColumnChoices, vertical);
+		bar->Add(new Spacer(0.0f, new LinearLayoutParams(1.0f)));
+		bar->Add(new Choice("?", barItem()))->OnClick.Add([](UI::EventParams &) {
+			auto mm2 = GetI18NCategory(I18NCat::MAINMENU);
+			g_OSD.Show(OSDType::MESSAGE_INFO, mm2->T("Coming soon"));
+		});
+		bar->Add(new Choice(ImageID("I_GEAR"), barItem()))->OnClick.Handle(this, &MainScreen::OnGameSettings);
+		zetaClock_ = bar->Add(new TextView("", ALIGN_VCENTER, false, new LinearLayoutParams(150.0f, WRAP_CONTENT, 0.0f, UI::Gravity::G_VCENTER)));
 
-		rightColumn->Add(rightColumnItems);
-
-		LinearLayout *columns = new LinearLayout(ORIENT_HORIZONTAL, new LinearLayoutParams(1.0f));
-		columns->Add(leftColumn);
-		columns->Add(rightColumn);
-		root_->Add(columns);
+		LinearLayout *rootLayout = new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(1.0f));
+		leftColumn->ReplaceLayoutParams(new LinearLayoutParams(1.0f));
+		rootLayout->Add(bar);
+		rootLayout->Add(leftColumn);
+		root_->Add(rootLayout);
 	}
 
 	if (focusButton) {
@@ -716,6 +717,16 @@ void MainScreen::sendMessage(UIMessage message, const char *value) {
 void MainScreen::update() {
 	UIScreen::update();
 	UpdateUIState(UISTATE_MENU);
+
+	if (zetaClock_) {
+		static const char *const zoneNames[3] = { "WIB", "WITA", "WIT" };
+		const int zone = std::clamp(g_Config.iZetaTimeZone, 0, 2);
+		const time_t now = time(nullptr) + (7 + zone) * 3600;
+		const struct tm *t = gmtime(&now);
+		char text[24];
+		snprintf(text, sizeof(text), "%02d:%02d %s", t->tm_hour, t->tm_min, zoneNames[zone]);
+		zetaClock_->SetText(text);
+	}
 
 	if (packGeneration_ != GamePacker::Generation()) {
 		// A pack finished: a new file, and maybe the original gone.
