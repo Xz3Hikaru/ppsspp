@@ -255,6 +255,23 @@ void UpdateTheme() {
 	ui_theme.popupSliderFocusedColor = themeInfo.uPopupSliderFocusedColor;
 
 	ui_theme.choiceRoundRadius = themeInfo.choiceRoundRadius;
+
+	// ZetaPSP: warna aksen dari XYZ MENU (0 = warna bawaan tema)
+	if (g_Config.iZetaAccent >= 1 && g_Config.iZetaAccent <= 8) {
+		static const uint32_t accents[9] = {  // ABGR
+			0, 0xFFFF8A2D, 0xFF6BC922, 0xFF1AD4FF, 0xFF1A8CFF, 0xFF3A3AE8, 0xFFD846D8, 0xFFE8D41F, 0xFF5A74FF,
+		};
+		const uint32_t accent = accents[g_Config.iZetaAccent];
+		const uint32_t dark = 0xFF181008;
+		ui_theme.itemDownStyle = MakeStyle(dark, accent);
+		ui_theme.itemFocusedStyle = MakeStyle(dark, accent);
+		ui_theme.headerStyle.fgColor = accent;
+		ui_theme.collapsibleHeaderStyle.fgColor = accent;
+		ui_theme.popupTitleStyle.fgColor = accent;
+		ui_theme.popupSliderColor = accent;
+		ui_theme.popupSliderFocusedColor = accent;
+		ui_theme.scrollbarColor = accent;
+	}
 }
 
 const UI::Theme *GetTheme() {

@@ -60,6 +60,7 @@
 #include "UI/InstallZipScreen.h"
 #include "UI/InstallPkgScreen.h"
 #include "UI/Background.h"
+#include "UI/Theme.h"
 #include "UI/CwCheatScreen.h"
 #include "UI/ControlMappingScreen.h"
 #include "Core/SaveState.h"
@@ -631,6 +632,7 @@ protected:
 			for (int i = 0; i < 9; i++) {
 				colors->Add(new ZetaSwatch(i))->OnClick.Add([this, i](EventParams &) {
 					g_Config.iZetaAccent = i;
+					UpdateTheme();
 					RecreateViews();
 				});
 			}
