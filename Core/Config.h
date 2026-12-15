@@ -707,6 +707,7 @@ public:
 	bool bZetaPCM = false;
 	int iZetaPCMRam = 1;
 	int iZetaTheme = 1;
+	bool bZetaBot = false;
 	int iZetaAccent = 0;
 	int iZetaTimeZone = 0;  // 0=WIB, 1=WITA, 2=WIT
 	int iZetaFps60Mode = 0;  // 0=off, 1=standard phone, 2=low-end phone
@@ -941,3 +942,6 @@ inline int AltSpeedPercentToFps(int percent) {
 // TODO: Find a better place for this.
 extern http::RequestManager g_DownloadManager;
 extern Config g_Config;
+
+// ZetaPSP free cam: geser kamera, tidak disimpan
+inline float g_zetaCam[3] = {};

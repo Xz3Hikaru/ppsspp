@@ -144,7 +144,10 @@ void BaseUpdateUniforms(UB_VS_FS_Base *ub, uint64_t dirtyUniforms, bool useBuffe
 		ConvertMatrix4x3To3x4Transposed(ub->world, gstate.worldMatrix);
 	}
 	if (dirtyUniforms & DIRTY_VIEWMATRIX) {
-		ConvertMatrix4x3To3x4Transposed(ub->view, gstate.viewMatrix);
+		float view[12];
+		memcpy(view, gstate.viewMatrix, sizeof(view));
+		for (int i = 0; i < 3; i++) view[9 + i] += g_zetaCam[i];
+		ConvertMatrix4x3To3x4Transposed(ub->view, view);
 	}
 	if (dirtyUniforms & DIRTY_TEXMATRIX) {
 		ConvertMatrix4x3To3x4Transposed(ub->tex, gstate.tgenMatrix);

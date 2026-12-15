@@ -1478,6 +1478,27 @@ ViewLayoutMode EmuScreen::LayoutMode() const {
 }
 
 void EmuScreen::update() {
+	// ZetaPSP Bot 60: kalau kecepatan di bawah target 3 detik berturut-turut, naikkan tingkat hemat
+	if (g_Config.bZetaBot && PSP_IsInited() && coreState == CORE_RUNNING_CPU) {
+		static double nextCheck = 0.0;
+		static int slowSeconds = 0;
+		const double now = time_now_d();
+		if (now >= nextCheck) {
+			// Jeda panjang berarti baru balik dari menu: mulai hitung dari nol
+			const bool resumed = now - nextCheck > 1.0;
+			nextCheck = now + 1.0;
+			float vps = 0.0f, fps = 0.0f, actual = 0.0f;
+			__DisplayGetFPS(&vps, &fps, &actual);
+			slowSeconds = (!resumed && vps > 1.0f && vps < 57.0f) ? slowSeconds + 1 : 0;
+			if (slowSeconds >= 3 && g_Config.iZetaFps60Mode < 2) {
+				slowSeconds = 0;
+				g_Config.iZetaFps60Mode++;
+				System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
+				System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+				g_OSD.Show(OSDType::MESSAGE_INFO, g_Config.iZetaFps60Mode == 1 ? "Bot 60: HP Biasa" : "Bot 60: HP Kentang");
+			}
+		}
+	}
 	// The emulated system asking for a reboot: the XMB starting a game, or a game going back to it.
 	BootRequest request;
 	if (coreState == CORE_POWERDOWN && PSP_GetBootState() == BootState::Complete && !bootPending_ && PSP_TakeBootRequest(&request)) {
