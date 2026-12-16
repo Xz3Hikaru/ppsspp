@@ -674,9 +674,9 @@ protected:
 					SaveState::LoadSlot(SaveState::GetGamePrefix(g_paramSFO), g_Config.iCurrentStateSlot, nullptr);
 					g_OSD.Show(OSDType::MESSAGE_INFO, ZT("Loading state..."));
 				});
-				std::string_view modes[3] = { ZT("60Fps Patch: Off"), ZT("60Fps Patch: Standard phone"), ZT("60Fps Patch: Low-end phone") };
-				button(modes[std::clamp(g_Config.iZetaFps60Mode, 0, 2)])->OnClick.Add([this](EventParams &) {
-					g_Config.iZetaFps60Mode = (g_Config.iZetaFps60Mode + 1) % 3;
+				std::string_view modes[4] = { ZT("60Fps Patch: Off"), ZT("60Fps Patch: Standard phone"), ZT("60Fps Patch: Low-end phone"), ZT("60Fps Patch: High-end phone") };
+				button(modes[std::clamp(g_Config.iZetaFps60Mode, 0, 3)])->OnClick.Add([this](EventParams &) {
+					g_Config.iZetaFps60Mode = (g_Config.iZetaFps60Mode + 1) % 4;
 					System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
 					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
 					RecreateViews();
@@ -723,12 +723,16 @@ protected:
 					}
 					RecreateViews();
 				});
-				button(g_Config.bZetaBot ? ZT("Bot 60: ON") : ZT("Bot 60: OFF"))->OnClick.Add([this](EventParams &) {
+				button(g_Config.bZetaBot ? ZT("Zeta Bot: ON") : ZT("Zeta Bot: OFF"))->OnClick.Add([this](EventParams &) {
 					g_Config.bZetaBot = !g_Config.bZetaBot;
 					// Mulai dari setelan normal, dan kembalikan saat bot dimatikan
 					g_Config.iZetaFps60Mode = 0;
 					System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
 					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+					RecreateViews();
+				});
+				button(g_Config.bZetaAutoSave ? ZT("Autosave 5 min: ON") : ZT("Autosave 5 min: OFF"))->OnClick.Add([this](EventParams &) {
+					g_Config.bZetaAutoSave = !g_Config.bZetaAutoSave;
 					RecreateViews();
 				});
 				button("Cheat")->OnClick.Add([this](EventParams &) {
@@ -790,7 +794,8 @@ protected:
 			auto move = [this](int axis, float dir) {
 				if (g_Config.bEnableWlan) return;
 				g_zetaCam[axis] += dir * step_;
-				gstate_c.Dirty(DIRTY_VIEWMATRIX);
+				g_OSD.Show(OSDType::MESSAGE_INFO, "Kamera: " + std::to_string((int)g_zetaCam[0]) + ", " + std::to_string((int)g_zetaCam[1]) + ", " + std::to_string((int)g_zetaCam[2]));
+				System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
 			};
 			const std::string_view dirs[6] = { ZT("Left"), ZT("Right"), ZT("Up"), ZT("Down"), ZT("Closer"), ZT("Farther") };
 			for (int i = 0; i < 6; i++) {
@@ -799,12 +804,13 @@ protected:
 				});
 			}
 			button(std::string(ZT("Step")) + ": " + std::to_string((int)step_))->OnClick.Add([this](EventParams &) {
-				step_ = step_ >= 100.0f ? 1.0f : step_ * 10.0f;
+				step_ = step_ >= 1000.0f ? 1.0f : step_ * 10.0f;
 				RecreateViews();
 			});
 			button(ZT("Reset camera"))->OnClick.Add([](EventParams &) {
 				g_zetaCam[0] = g_zetaCam[1] = g_zetaCam[2] = 0.0f;
-				gstate_c.Dirty(DIRTY_VIEWMATRIX);
+				g_OSD.Show(OSDType::MESSAGE_INFO, "Kamera: " + std::to_string((int)g_zetaCam[0]) + ", " + std::to_string((int)g_zetaCam[1]) + ", " + std::to_string((int)g_zetaCam[2]));
+				System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
 			});
 		} else {
 			page->Add(new TextView(ZT("Not available yet:")));

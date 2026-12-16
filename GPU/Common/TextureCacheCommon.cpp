@@ -348,7 +348,7 @@ SamplerCacheKey TextureCacheCommon::GetSamplingParams(int maxLevel, const TexCac
 	}
 
 	if (key.aniso) {
-		key.anisoLevel = (uint8_t)g_Config.iAnisotropyLevel;
+		key.anisoLevel = (uint8_t)(g_Config.iZetaFps60Mode == 3 ? 4 : g_Config.iAnisotropyLevel);
 	}
 	return key;
 }
@@ -1529,7 +1529,7 @@ bool TextureCacheCommon::GetFramebufferTextureDebug(const VirtualFramebuffer *vf
 }
 
 void TextureCacheCommon::NotifyConfigChanged() {
-	int scaleFactor = g_Config.iZetaFps60Mode == 2 ? 1 : g_Config.iTexScalingLevel;
+	int scaleFactor = g_Config.iZetaFps60Mode == 2 ? 1 : (g_Config.iZetaFps60Mode == 3 ? 3 : g_Config.iTexScalingLevel);
 
 	// Just in case, small display with auto resolution or something.
 	if (scaleFactor <= 0) {

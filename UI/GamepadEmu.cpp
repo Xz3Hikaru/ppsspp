@@ -243,6 +243,14 @@ bool PSPButton::Touch(const TouchInput &input) {
 	return retval;
 }
 
+void CustomButton::Draw(UIContext &dc) {
+	MultiTouchButton::Draw(dc);
+	if (!subLabel_.empty() && g_gamepadOpacity > 0.0f) {
+		const Bounds corner(bounds_.centerX(), bounds_.centerY(), bounds_.w * 0.5f, bounds_.h * 0.5f);
+		dc.DrawTextRect(dc.GetTheme().uiFont, subLabel_, corner, colorAlpha(0xFFFFFF, g_gamepadOpacity), ALIGN_CENTER);
+	}
+}
+
 bool CustomButton::IsDownVisually() const {
 	return (toggle_ && on_) || (!toggle_ && pointerDownMask_ != 0);
 }
@@ -1131,7 +1139,11 @@ GamepadEmuView::GamepadEmuView(const TouchControlConfig &config, float xres, flo
 
 		char temp[64];
 		snprintf(temp, sizeof(temp), "Custom %d button", i + 1);
-		addCustomButton(g_Config.CustomButton[i], temp, config.touchCustom[i]);
+		CustomButton *added = addCustomButton(g_Config.CustomButton[i], temp, config.touchCustom[i]);
+		// Dua slot terakhir dipakai sebagai L2 dan R2 (ikon L atau R)
+		if (added && i >= TouchControlConfig::CUSTOM_BUTTON_COUNT - 2 && (g_Config.CustomButton[i].image == 16 || g_Config.CustomButton[i].image == 17)) {
+			added->SetSubLabel("2");
+		}
 	}
 
 	// Add the two gesture zones.

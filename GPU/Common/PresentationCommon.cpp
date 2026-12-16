@@ -1296,7 +1296,7 @@ void PresentationCommon::CalculateRenderResolution(const DisplayLayoutConfig &co
 	int firstSSAAFilterLevel = shaderInfo.empty() ? 0 : shaderInfo.front()->SSAAFilterLevel;
 
 	// In auto mode (zoom == 0), round up to an integer zoom factor for the render size.
-	int zoom = g_Config.iZetaFps60Mode == 2 ? 1 : g_Config.iInternalResolution;
+	int zoom = g_Config.iZetaFps60Mode == 2 ? 1 : (g_Config.iZetaFps60Mode == 3 ? 5 : g_Config.iInternalResolution);
 	if (zoom == 0 || (firstSSAAFilterLevel >= 2 && g_Config.iZetaFps60Mode != 2)) {
 		// auto mode, use the longest dimension
 		if (!config.InternalRotationIsPortrait()) {

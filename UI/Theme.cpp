@@ -254,7 +254,7 @@ void UpdateTheme() {
 	ui_theme.popupSliderColor = themeInfo.uPopupSliderColor;
 	ui_theme.popupSliderFocusedColor = themeInfo.uPopupSliderFocusedColor;
 
-	ui_theme.choiceRoundRadius = themeInfo.choiceRoundRadius;
+	ui_theme.choiceRoundRadius = std::max(themeInfo.choiceRoundRadius, 16.0f);
 
 	// ZetaPSP: warna aksen dari XYZ MENU (0 = warna bawaan tema)
 	if (g_Config.iZetaAccent >= 1 && g_Config.iZetaAccent <= 8) {

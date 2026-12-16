@@ -20,6 +20,7 @@
 #include "Common/UI/ScreenManager.h"
 #include "Common/UI/View.h"
 #include "UI/DeveloperSettingsPages.h"
+#include "UI/MainScreen.h"
 #include "UI/RemoteISOScreen.h"
 #include "UI/RetroAchievementScreens.h"
 #include "UI/SavedataScreen.h"
@@ -41,6 +42,10 @@ void BuildToolsSettings(SettingsPage *page) {
 			static_cast<Choice *>(view)->SetIconRight(ImageID("I_RETROACHIEVEMENTS_LOGO"));
 		});
 	}
+
+	page->Choice({ I18NCat::MAINMENU, "XYZ MENU" }).OpensScreen().OnClick([host](UI::EventParams &) {
+		host->PageScreenManager()->push(CreateZetaXyzScreen(host->PageGamePath()));
+	});
 
 	// These were moved here so use the wrong translation objects, to avoid having to change all inis... This isn't a sustainable situation :P
 	page->Choice({ I18NCat::SAVEDATA, "Savedata Manager" }).OpensScreen().OnClick([host](UI::EventParams &) {

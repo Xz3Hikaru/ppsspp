@@ -1,3 +1,4 @@
+#include <cstring>
 #include "Common/Profiler/Profiler.h"
 
 #include "Common/GPU/thin3d.h"
@@ -407,6 +408,12 @@ GPUCommonHW::~GPUCommonHW() {
 // Called once per frame. Might also get called during the pause screen
 // if "transparent".
 void GPUCommonHW::CheckConfigChanged(const DisplayLayoutConfig &config) {
+	// ZetaPSP free cam: dicek di thread GPU, jadi aman. Kalau geseran berubah, unggah ulang matriks kamera.
+	static float zetaCamLast[3] = {};
+	if (zetaCamLast[0] != g_zetaCam[0] || zetaCamLast[1] != g_zetaCam[1] || zetaCamLast[2] != g_zetaCam[2]) {
+		memcpy(zetaCamLast, g_zetaCam, sizeof(zetaCamLast));
+		gstate_c.Dirty(DIRTY_VIEWMATRIX);
+	}
 	if (configChanged_) {
 		ClearCacheNextFrame();
 		gstate_c.SetUseFlags(CheckGPUFeatures());

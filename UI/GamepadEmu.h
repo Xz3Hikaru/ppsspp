@@ -194,6 +194,8 @@ public:
 	}
 	bool Touch(const TouchInput &input) override;
 	void Update() override;
+	void Draw(UIContext &dc) override;
+	void SetSubLabel(const char *label) { subLabel_ = label; }
 
 	bool IsDownVisually() const override;  // For visual purpose
 	bool IsDownByTouch() const override;
@@ -207,6 +209,7 @@ private:
 	ControlMapper* controlMapper_;
 	bool on_;
 	bool invertedContentDimension_; // Swap width and height
+	std::string subLabel_;
 };
 
 struct GestureControlConfig;

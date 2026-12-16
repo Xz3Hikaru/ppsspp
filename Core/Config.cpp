@@ -366,7 +366,7 @@ static constexpr ConfigSetting generalSettings[] = {
 		.Label(I18NCat::SYSTEM, "Low-latency CPU timing"),
 	ConfigSetting("DiscordRichPresence", SETTING(g_Config, bDiscordRichPresence), false, CfgFlag::DEFAULT)
 		.Label(I18NCat::NETWORKING, "Send Discord Presence information"),
-	ConfigSetting("UISound", SETTING(g_Config, bUISound), false, CfgFlag::DEFAULT)
+	ConfigSetting("UISound", SETTING(g_Config, bUISound), true, CfgFlag::DEFAULT)
 		.Label(I18NCat::AUDIO, "UI sound"),
 	ConfigSetting("ZetaBgm", SETTING(g_Config, bZetaBgm), false, CfgFlag::DEFAULT).Label(I18NCat::AUDIO, "Background music"),
 	ConfigSetting("ZetaBgmPath", SETTING(g_Config, sZetaBgmPath), "", CfgFlag::DEFAULT),
@@ -1530,6 +1530,7 @@ static constexpr ConfigSetting systemParamSettings[] = {
 		.Label(I18NCat::PSPSETTINGS, "Game language").Choices(gameLanguageNames, -1),
 	ConfigSetting("ZetaTheme", SETTING(g_Config, iZetaTheme), 1, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "UI theme").Choices(zetaThemeNames),
 	ConfigSetting("ZetaBot", SETTING(g_Config, bZetaBot), false, CfgFlag::PER_GAME),
+	ConfigSetting("ZetaAutoSave", SETTING(g_Config, bZetaAutoSave), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaAccent", SETTING(g_Config, iZetaAccent), 0, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTimeZone", SETTING(g_Config, iZetaTimeZone), 0, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "Time zone").Choices(zetaTimeZoneNames),
 	ConfigSetting("ParamTimeFormat", SETTING(g_Config, iTimeFormat), PSP_SYSTEMPARAM_TIME_FORMAT_24HR, CfgFlag::PER_GAME)

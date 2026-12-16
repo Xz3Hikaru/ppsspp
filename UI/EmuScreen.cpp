@@ -1478,25 +1478,52 @@ ViewLayoutMode EmuScreen::LayoutMode() const {
 }
 
 void EmuScreen::update() {
-	// ZetaPSP Bot 60: kalau kecepatan di bawah target 3 detik berturut-turut, naikkan tingkat hemat
-	if (g_Config.bZetaBot && PSP_IsInited() && coreState == CORE_RUNNING_CPU) {
-		static double nextCheck = 0.0;
-		static int slowSeconds = 0;
+	// ZetaPSP Bot 60 / Zeta Bot: turun saat berat, naik lagi saat sudah lancar (tidak macet di tingkat terendah)
+	if (g_Config.bZetaBot && PSP_IsInited() && coreState == CORE_RUNNING_CPU && g_Config.iZetaFps60Mode <= 2) {
+		static double nextCheck = 0.0, holdUntil = 0.0, lastUp = 0.0;
+		static int slow = 0, fast = 0;
 		const double now = time_now_d();
 		if (now >= nextCheck) {
-			// Jeda panjang berarti baru balik dari menu: mulai hitung dari nol
-			const bool resumed = now - nextCheck > 1.0;
+			const bool resumed = now - nextCheck > 1.0;  // baru balik dari menu: hitung dari nol
 			nextCheck = now + 1.0;
 			float vps = 0.0f, fps = 0.0f, actual = 0.0f;
 			__DisplayGetFPS(&vps, &fps, &actual);
-			slowSeconds = (!resumed && vps > 1.0f && vps < 57.0f) ? slowSeconds + 1 : 0;
-			if (slowSeconds >= 3 && g_Config.iZetaFps60Mode < 2) {
-				slowSeconds = 0;
-				g_Config.iZetaFps60Mode++;
+			if (resumed) {
+				slow = fast = 0;
+			} else {
+				slow = (vps > 1.0f && vps < 57.0f) ? slow + 1 : 0;
+				fast = (vps >= 58.0f) ? fast + 1 : 0;
+			}
+			int &mode = g_Config.iZetaFps60Mode;
+			bool changed = false;
+			if (slow >= 3 && mode < 2) {
+				// Baru naik lalu berat lagi: tahan dulu supaya tidak bolak-balik
+				if (now - lastUp < 6.0) holdUntil = now + 40.0;
+				mode++;
+				changed = true;
+			} else if (fast >= 8 && mode > 0 && now >= holdUntil) {
+				mode--;
+				lastUp = now;
+				changed = true;
+			}
+			if (changed) {
+				slow = fast = 0;
 				System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
 				System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
-				g_OSD.Show(OSDType::MESSAGE_INFO, g_Config.iZetaFps60Mode == 1 ? "Bot 60: HP Biasa" : "Bot 60: HP Kentang");
+				const char *names[3] = { "Zeta Bot: Normal", "Zeta Bot: Standard phone", "Zeta Bot: Low-end phone" };
+				g_OSD.Show(OSDType::MESSAGE_INFO, names[mode]);
 			}
+		}
+	}
+	// ZetaPSP autosave: simpan state ke slot 5 tiap 5 menit
+	if (g_Config.bZetaAutoSave && PSP_IsInited() && coreState == CORE_RUNNING_CPU) {
+		static double nextSave = 0.0;
+		const double now = time_now_d();
+		if (nextSave == 0.0 || now - nextSave > 600.0) {
+			nextSave = now + 300.0;
+		} else if (now >= nextSave) {
+			nextSave = now + 300.0;
+			SaveState::SaveSlot(SaveState::GetGamePrefix(g_paramSFO), 4, nullptr);
 		}
 	}
 	// The emulated system asking for a reboot: the XMB starting a game, or a game going back to it.
