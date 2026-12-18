@@ -1478,40 +1478,48 @@ ViewLayoutMode EmuScreen::LayoutMode() const {
 }
 
 void EmuScreen::update() {
-	// ZetaPSP Bot 60 / Zeta Bot: turun saat berat, naik lagi saat sudah lancar (tidak macet di tingkat terendah)
-	if (g_Config.bZetaBot && PSP_IsInited() && coreState == CORE_RUNNING_CPU && g_Config.iZetaFps60Mode <= 2) {
-		static double nextCheck = 0.0, holdUntil = 0.0, lastUp = 0.0;
+	// ZetaPSP Bot 60 / Zeta Bot: turun bertahap saat berat, naik lagi saat lancar. Render diringankan dulu, frame dilewati belakangan.
+	if (g_Config.bZetaBot && PSP_IsInited() && coreState == CORE_RUNNING_CPU) {
+		static const int ladder[4] = { 0, 4, 5, 2 };
+		static double nextCheck = 0.0, holdUntil = 0.0, lastUp = 0.0, lastMsg = 0.0;
 		static int slow = 0, fast = 0;
 		const double now = time_now_d();
 		if (now >= nextCheck) {
-			const bool resumed = now - nextCheck > 1.0;  // baru balik dari menu: hitung dari nol
+			const bool resumed = now - nextCheck > 1.5;  // baru balik dari menu: hitung dari nol
 			nextCheck = now + 1.0;
 			float vps = 0.0f, fps = 0.0f, actual = 0.0f;
 			__DisplayGetFPS(&vps, &fps, &actual);
 			if (resumed) {
 				slow = fast = 0;
 			} else {
-				slow = (vps > 1.0f && vps < 57.0f) ? slow + 1 : 0;
+				// Di bawah 20 dianggap loading atau tersendat sesaat: diabaikan
+				slow = (vps >= 20.0f && vps < 50.0f) ? slow + 1 : 0;
 				fast = (vps >= 58.0f) ? fast + 1 : 0;
 			}
-			int &mode = g_Config.iZetaFps60Mode;
+			int level = -1;
+			for (int i = 0; i < 4; i++) {
+				if (ladder[i] == g_Config.iZetaFps60Mode) level = i;
+			}
 			bool changed = false;
-			if (slow >= 3 && mode < 2) {
-				// Baru naik lalu berat lagi: tahan dulu supaya tidak bolak-balik
-				if (now - lastUp < 6.0) holdUntil = now + 40.0;
-				mode++;
-				changed = true;
-			} else if (fast >= 8 && mode > 0 && now >= holdUntil) {
-				mode--;
-				lastUp = now;
-				changed = true;
+			if (level >= 0) {
+				if (slow >= 6 && level < 3) {
+					if (now - lastUp < 10.0) holdUntil = now + 60.0;  // baru naik lalu berat lagi: tahan dulu
+					g_Config.iZetaFps60Mode = ladder[level + 1];
+					changed = true;
+				} else if (fast >= 10 && level > 0 && now >= holdUntil) {
+					g_Config.iZetaFps60Mode = ladder[level - 1];
+					lastUp = now;
+					changed = true;
+				}
 			}
 			if (changed) {
 				slow = fast = 0;
 				System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
 				System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
-				const char *names[3] = { "Zeta Bot: Normal", "Zeta Bot: Standard phone", "Zeta Bot: Low-end phone" };
-				g_OSD.Show(OSDType::MESSAGE_INFO, names[mode]);
+				if (g_Config.bZetaBotMsg && now - lastMsg > 15.0) {
+					lastMsg = now;
+					g_OSD.Show(OSDType::MESSAGE_INFO, "Zeta Bot");
+				}
 			}
 		}
 	}

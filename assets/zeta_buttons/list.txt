@@ -1,0 +1,23 @@
+default|Default
+zc|Zeta Controller
+s01|Aethersx2
+s03|PlayStation v1 - Black v1
+s04|PlayStation v1 - Black v2
+s05|PlayStation v1 - Black v3
+s08|PlayStation v1 - blue v3
+s09|PlayStation v1 - White v2
+s10|PlayStation v1 - White v3
+s11|PlayStation v1 - white v1
+s12|PlayStation v2 - Black v1
+s13|PlayStation v2 - Black v2
+s14|PlayStation v2 - Black v3
+s15|PlayStation v2 - Red
+s16|PlayStation v2 - Blue v2
+s17|PlayStation v2 - Blue v3
+s18|PlayStation v2 - blue v1
+s19|PlayStation v2 - White v2
+s20|PlayStation v2 - White v3
+s21|PlayStation v2 - white v1
+s22|Xbox
+s23|Neon white
+s25|Simple style 2

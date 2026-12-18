@@ -16,6 +16,8 @@
 // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
 
 #pragma once
+
+#include <atomic>
 inline constexpr const char *zetaFps60ModeNames[] = { "Off", "Standard phone", "Low-end phone", "High-end phone" };
 inline constexpr const char *zetaThemeNames[] = { "Default", "Theme 1", "Theme 2", "Theme 3", "Theme 4", "Theme 5" };
 inline constexpr const char *zetaTimeZoneNames[] = { "WIB", "WITA", "WIT" };
@@ -709,6 +711,9 @@ public:
 	int iZetaTheme = 1;
 	bool bZetaBot = false;
 	bool bZetaAutoSave = false;
+	bool bZetaBotMsg = false;
+	std::string sZetaButtonStyle;
+	bool bZetaSfxInit = false;
 	int iZetaAccent = 0;
 	int iZetaTimeZone = 0;  // 0=WIB, 1=WITA, 2=WIT
 	int iZetaFps60Mode = 0;  // 0=off, 1=standard phone, 2=low-end phone
@@ -946,3 +951,8 @@ extern Config g_Config;
 
 // ZetaPSP free cam: geser kamera, tidak disimpan
 inline float g_zetaCam[3] = {};
+inline std::atomic<int> g_zetaCamHits{0};  // berapa kali geseran kamera dipakai GPU
+
+// Mode 2 = render ringan + skip 2, 4 = render ringan, 5 = render ringan + skip 1, 1 = skip 1
+inline bool ZetaLightRender() { return g_Config.iZetaFps60Mode == 2 || g_Config.iZetaFps60Mode == 4 || g_Config.iZetaFps60Mode == 5; }
+inline int ZetaSkipCount() { const int m = g_Config.iZetaFps60Mode; return m == 1 ? 1 : (m == 2 ? 2 : (m == 5 ? 1 : 0)); }

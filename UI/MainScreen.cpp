@@ -61,6 +61,8 @@
 #include "UI/InstallPkgScreen.h"
 #include "UI/Background.h"
 #include "UI/Theme.h"
+#include "Common/File/VFS/VFS.h"
+#include "Core/HLE/sceCtrl.h"
 #include "GPU/GPUState.h"
 #include "GPU/ge_constants.h"
 #include "UI/CwCheatScreen.h"
@@ -500,7 +502,10 @@ public:
 	}
 	void FocusChanged(UI::FocusFlags flags) override {
 		UI::Clickable::FocusChanged(flags);
-		if (focus_ && !path_.empty() && HasFocus()) *focus_ = path_;
+		if (focus_ && !path_.empty() && HasFocus()) {
+			if (*focus_ != path_) UI::PlayUISound(UI::UISound::SELECT);
+			*focus_ = path_;
+		}
 	}
 	void Draw(UIContext &dc) override {
 		const float s = Selected() ? big_ : size_;
@@ -553,6 +558,10 @@ private:
 // Tab teks di bar atas, dan tombol pil
 class ZetaText : public UI::Clickable {
 public:
+	void ClickInternal() override {
+		UI::PlayUISound(UI::UISound::CONFIRM);
+		UI::Clickable::ClickInternal();
+	}
 	ZetaText(std::string_view text, float w, float h, uint32_t fill, uint32_t color, bool underline = false)
 		: UI::Clickable(new UI::LinearLayoutParams(w, h)), text_(text), fill_(fill), color_(color), underline_(underline) {}
 	void Draw(UIContext &dc) override {
@@ -618,8 +627,8 @@ protected:
 		LinearLayout *side = root_->Add(new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(220.0f, FILL_PARENT, Margins(16))));
 		side->SetSpacing(8.0f);
 		side->Add(new TextView("XYZ MENU"))->SetBig(true);
-		std::string_view names[4] = { ZT("Theme"), ZT("Tools"), ZT("Coming soon"), ZT("Camera and buttons") };
-		for (int i = 0; i < 4; i++) {
+		std::string_view names[5] = { ZT("Theme"), ZT("Tools"), ZT("Coming soon"), ZT("Camera and buttons"), ZT("Button style") };
+		for (int i = 0; i < 5; i++) {
 			const bool on = section_ == i;
 			side->Add(new ZetaText(names[i], 200.0f, 48.0f, on ? ZetaAccent() : 0, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
 				section_ = i;
@@ -735,6 +744,39 @@ protected:
 					g_Config.bZetaAutoSave = !g_Config.bZetaAutoSave;
 					RecreateViews();
 				});
+				button(g_Config.bZetaBotMsg ? ZT("Zeta Bot messages: ON") : ZT("Zeta Bot messages: OFF"))->OnClick.Add([this](EventParams &) {
+					g_Config.bZetaBotMsg = !g_Config.bZetaBotMsg;
+					RecreateViews();
+				});
+				button(g_Config.displayLayoutLandscape.bDisplayStretch ? ZT("Screen: Stretch to fit") : ZT("Screen: Original ratio"))->OnClick.Add([this](EventParams &) {
+					g_Config.displayLayoutLandscape.bDisplayStretch = !g_Config.displayLayoutLandscape.bDisplayStretch;
+					System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
+					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+					RecreateViews();
+				});
+				{
+					int comboFrames = 0;
+					const int comboState = __ZetaComboState(&comboFrames);
+					const std::string comboInfo = std::string(comboState == 1 ? ZT("Combo: recording") : comboState == 2 ? ZT("Combo: playing") : ZT("Combo: idle")) +
+						"  (" + std::to_string(comboFrames / 60) + " s)";
+					page->Add(new TextView(comboInfo));
+				}
+				button(std::string(ZT("Combo: Record")) + " " + std::to_string(comboSec_) + " s")->OnClick.Add([this](EventParams &) {
+					__ZetaComboRecord(comboSec_);
+					g_OSD.Show(OSDType::MESSAGE_INFO, ZT("Close the menu and do your combo"));
+				});
+				button(ZT("Combo: Play"))->OnClick.Add([this](EventParams &) {
+					__ZetaComboPlay();
+					g_OSD.Show(OSDType::MESSAGE_INFO, ZT("Close the menu to play the combo"));
+				});
+				button(ZT("Combo: Stop"))->OnClick.Add([this](EventParams &) {
+					__ZetaComboStop();
+					RecreateViews();
+				});
+				button(std::string(ZT("Combo length")) + ": " + std::to_string(comboSec_) + " s")->OnClick.Add([this](EventParams &) {
+					comboSec_ = comboSec_ >= 20 ? 3 : (comboSec_ == 3 ? 5 : (comboSec_ == 5 ? 10 : 20));
+					RecreateViews();
+				});
 				button("Cheat")->OnClick.Add([this](EventParams &) {
 					g_Config.bEnableCheats = true;
 					screenManager()->push(new CwCheatScreen(gamePath_));
@@ -762,26 +804,70 @@ protected:
 			button(ZT("Graphics and shaders"))->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new GameSettingsScreen(gamePath_));
 			});
+		} else if (section_ == 4) {
+			// Pilihan Button style: tulis file ke PSP/SYSTEM/buttons.svg, aplikasi membacanya saat dibuka
+			size_t listSize = 0;
+			uint8_t *listData = g_VFS.ReadFile("zeta_buttons/list.txt", &listSize);
+			const std::string list = listData ? std::string((const char *)listData, listSize) : std::string();
+			delete[] listData;
+			if (list.empty()) {
+				page->Add(new TextView(ZT("No button styles found in this build")));
+			}
+			page->Add(new ZetaText(ZT("Restart now"), 360.0f, 44.0f, ZetaAccent(), 0xFF201810))->OnClick.Add([](EventParams &) {
+				System_RestartApp("");
+			});
+			size_t pos = 0;
+			while (pos < list.size()) {
+				size_t end = list.find('\n', pos);
+				if (end == std::string::npos) end = list.size();
+				const std::string line = list.substr(pos, end - pos);
+				pos = end + 1;
+				const size_t bar = line.find('|');
+				if (bar == std::string::npos) continue;
+				const std::string id = line.substr(0, bar), name = line.substr(bar + 1);
+				const bool on = g_Config.sZetaButtonStyle == id;
+				page->Add(new ZetaText(std::string(ZT("Button")) + " \"" + name + "\"", 460.0f, 44.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, id](EventParams &) {
+					const Path target = GetSysDirectory(DIRECTORY_SYSTEM) / "buttons.svg";
+					if (id == "default") {
+						File::Delete(target);
+					} else {
+						size_t sz = 0;
+						uint8_t *data = g_VFS.ReadFile(("zeta_buttons/" + id + ".svg").c_str(), &sz);
+						if (!data) {
+							g_OSD.Show(OSDType::MESSAGE_ERROR, ZT("Could not read this style"));
+							return;
+						}
+						File::WriteDataToFile(false, data, sz, target);
+						delete[] data;
+					}
+					g_Config.sZetaButtonStyle = id;
+					g_OSD.Show(OSDType::MESSAGE_SUCCESS, ZT("Restart ZetaPSP to apply the button style"));
+					RecreateViews();
+				});
+			}
 		} else if (section_ == 3) {
 			auto button = [page](std::string_view text) {
 				return page->Add(new ZetaText(text, 360.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
 			};
-			const std::string_view presets[3] = { ZT("L2/R2: Off"), ZT("L2/R2: Shortcuts (load, fast forward)"), ZT("L2/R2: Racing (square, cross)") };
+			const std::string_view presets[6] = { ZT("L2/R2: Off"), ZT("L2/R2: Quick system (load, fast forward)"), ZT("L2/R2: Quick save (save, load)"),
+				ZT("L2/R2: Macro fighting/sports (Square+Cross, Triangle+Circle)"), ZT("L2/R2: Shooter (aim, fire)"), ZT("L2/R2: Racing (brake, gas)") };
 			button(presets[preset_])->OnClick.Add([this](EventParams &) {
 				TouchControlConfig &touch = g_Config.touchControlsLandscape;
 				if (touch.touchLKey.x < 0.0f) {
 					g_OSD.Show(OSDType::MESSAGE_INFO, ZT("Open a game once so buttons can be placed"));
 					return;
 				}
-				preset_ = (preset_ + 1) % 3;
+				preset_ = (preset_ + 1) % 6;
 				// Dua slot tombol kustom terakhir dipakai sebagai L2 dan R2, di atas L dan R
 				const int l2 = TouchControlConfig::CUSTOM_BUTTON_COUNT - 2, r2 = l2 + 1;
 				touch.touchCustom[l2].show = preset_ != 0;
 				touch.touchCustom[r2].show = preset_ != 0;
 				if (preset_ != 0) {
-					// Nomor bit: 0 kotak, 3 silang, 13 fast forward, 17 muat state
-					g_Config.CustomButton[l2] = { 1ULL << (preset_ == 1 ? 17 : 0), 16, 3, false, false };
-					g_Config.CustomButton[r2] = { 1ULL << (preset_ == 1 ? 13 : 3), 17, 4, false, false };
+					// Nomor bit: 0 kotak, 1 segitiga, 2 lingkaran, 3 silang, 10 L, 11 R, 13 fast forward, 16 simpan state, 17 muat state
+					static const uint64_t keys[6][2] = { { 0, 0 }, { 1ULL << 17, 1ULL << 13 }, { 1ULL << 16, 1ULL << 17 },
+						{ (1ULL << 0) | (1ULL << 3), (1ULL << 1) | (1ULL << 2) }, { 1ULL << 10, 1ULL << 11 }, { 1ULL << 0, 1ULL << 3 } };
+					g_Config.CustomButton[l2] = { keys[preset_][0], 16, 3, false, false };
+					g_Config.CustomButton[r2] = { keys[preset_][1], 17, 4, false, false };
 					touch.touchLKey.y = std::max(touch.touchLKey.y, 0.24f);
 					touch.touchRKey.y = std::max(touch.touchRKey.y, 0.24f);
 					touch.touchCustom[l2].x = touch.touchLKey.x;
@@ -791,6 +877,7 @@ protected:
 				RecreateViews();
 			});
 			page->Add(new TextView(ZT("Free cam (beta, 3D games only)")));
+			page->Add(new TextView(g_zetaCamHits.load() > 0 ? ZT("Camera status: used by the GPU") : ZT("Camera status: not used by the GPU yet")));
 			auto move = [this](int axis, float dir) {
 				if (g_Config.bEnableWlan) return;
 				g_zetaCam[axis] += dir * step_;
@@ -822,6 +909,7 @@ protected:
 private:
 	int section_ = 0;
 	static inline int preset_ = 0;
+	static inline int comboSec_ = 5;
 	float step_ = 1.0f;
 };
 
@@ -830,6 +918,11 @@ UIScreen *CreateZetaXyzScreen(const Path &gamePath) {
 }
 
 void MainScreen::CreateViews() {
+	// Suara menu dinyalakan satu kali supaya semua pengguna mendengar suara baru
+	if (!g_Config.bZetaSfxInit) {
+		g_Config.bUISound = true;
+		g_Config.bZetaSfxInit = true;
+	}
 	zetaClock_ = nullptr;
 	zetaInfo_ = nullptr;
 	zetaTitle_ = nullptr;
@@ -1024,8 +1117,10 @@ void MainScreen::CreateViews() {
 				row->Add(new ZetaTile(Path(file), "", &zetaFocusPath_, size, big))->OnClick.Add([this, file](UI::EventParams &) {
 					// Ketuk pertama memilih, ketuk kedua memainkan
 					if (zetaFocusPath_ == Path(file)) {
+						UI::PlayUISound(UI::UISound::CONFIRM);
 						LaunchFile(screenManager(), nullptr, Path(file));
 					} else {
+						UI::PlayUISound(UI::UISound::SELECT);
 						zetaFocusPath_ = Path(file);
 					}
 				});

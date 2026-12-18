@@ -121,6 +121,61 @@ static u32 ctrlUnsampledPresses = 0;
 // These buttons are not affected by rapid fire (neither is analog.)
 const u32 CTRL_EMU_RAPIDFIRE_MASK = CTRL_UP | CTRL_DOWN | CTRL_LEFT | CTRL_RIGHT;
 
+// ZetaPSP combo recorder: merekam keadaan tombol tiap frame, lalu memutarnya ulang
+struct ZetaComboFrame {
+	u32 buttons;
+	u8 x, y;
+};
+static std::vector<ZetaComboFrame> zetaComboFrames;
+static int zetaComboMode = 0;  // 0 diam, 1 merekam, 2 memutar
+static size_t zetaComboPos = 0;
+static size_t zetaComboLimit = 300;
+
+static void ZetaComboApply(u32 &buttons, u8 (*analog)[2]) {
+	if (zetaComboMode == 1) {
+		zetaComboFrames.push_back({ buttons, analog[0][0], analog[0][1] });
+		if (zetaComboFrames.size() >= zetaComboLimit) {
+			zetaComboMode = 0;
+		}
+	} else if (zetaComboMode == 2) {
+		if (zetaComboPos < zetaComboFrames.size()) {
+			buttons = zetaComboFrames[zetaComboPos].buttons;
+			analog[0][0] = zetaComboFrames[zetaComboPos].x;
+			analog[0][1] = zetaComboFrames[zetaComboPos].y;
+			zetaComboPos++;
+		} else {
+			zetaComboMode = 0;
+			analog[0][0] = analog[0][1] = CTRL_ANALOG_CENTER;
+		}
+	}
+}
+
+void __ZetaComboRecord(int seconds) {
+	std::lock_guard<std::mutex> guard(ctrlMutex);
+	zetaComboFrames.clear();
+	zetaComboLimit = (size_t)std::max(1, seconds) * 60;
+	zetaComboMode = 1;
+}
+
+void __ZetaComboPlay() {
+	std::lock_guard<std::mutex> guard(ctrlMutex);
+	if (!zetaComboFrames.empty()) {
+		zetaComboPos = 0;
+		zetaComboMode = 2;
+	}
+}
+
+void __ZetaComboStop() {
+	std::lock_guard<std::mutex> guard(ctrlMutex);
+	zetaComboMode = 0;
+}
+
+int __ZetaComboState(int *frames) {
+	std::lock_guard<std::mutex> guard(ctrlMutex);
+	*frames = (int)zetaComboFrames.size();
+	return zetaComboMode;
+}
+
 static void __CtrlUpdateLatch()
 {
 	std::lock_guard<std::mutex> guard(ctrlMutex);
@@ -132,6 +187,7 @@ static void __CtrlUpdateLatch()
 		buttons &= CTRL_EMU_RAPIDFIRE_MASK;
 
 	ReplayApplyCtrl(buttons, ctrlCurrent.analog, t);
+	ZetaComboApply(buttons, ctrlCurrent.analog);
 
 	// Copy in the current data to the current buffer.
 	ctrlBufs[ctrlBuf] = ctrlCurrent;

@@ -1531,6 +1531,9 @@ static constexpr ConfigSetting systemParamSettings[] = {
 	ConfigSetting("ZetaTheme", SETTING(g_Config, iZetaTheme), 1, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "UI theme").Choices(zetaThemeNames),
 	ConfigSetting("ZetaBot", SETTING(g_Config, bZetaBot), false, CfgFlag::PER_GAME),
 	ConfigSetting("ZetaAutoSave", SETTING(g_Config, bZetaAutoSave), false, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaBotMsg", SETTING(g_Config, bZetaBotMsg), false, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaButtonStyle", SETTING(g_Config, sZetaButtonStyle), "default", CfgFlag::DEFAULT),
+	ConfigSetting("ZetaSfxInit", SETTING(g_Config, bZetaSfxInit), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaAccent", SETTING(g_Config, iZetaAccent), 0, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTimeZone", SETTING(g_Config, iZetaTimeZone), 0, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "Time zone").Choices(zetaTimeZoneNames),
 	ConfigSetting("ParamTimeFormat", SETTING(g_Config, iTimeFormat), PSP_SYSTEMPARAM_TIME_FORMAT_24HR, CfgFlag::PER_GAME)

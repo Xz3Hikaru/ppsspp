@@ -71,6 +71,12 @@ void __CtrlDoState(PointerWrap &p);
 void __CtrlShutdown();
 void __CtrlVblank();
 
+// ZetaPSP: perekam kombo
+void __ZetaComboRecord(int seconds);
+void __ZetaComboPlay();
+void __ZetaComboStop();
+int __ZetaComboState(int *frames);  // 0 diam, 1 merekam, 2 memutar
+
 // Clears and sets selected buttons. NOTE: Clearing happens first.
 void __CtrlUpdateButtons(u32 bitsToSet, u32 bitsToClear);
 // Presses buttons for a number of vblanks of emulated time; returns an id for __CtrlPressActive.
