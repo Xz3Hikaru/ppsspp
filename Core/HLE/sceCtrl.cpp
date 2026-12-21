@@ -15,6 +15,7 @@
 // Official git repository and contact information can be found at
 // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
 
+#include "Core/Config.h"
 #include <algorithm>
 #include <cmath>
 #include <atomic>
@@ -150,6 +151,18 @@ static void ZetaComboApply(u32 &buttons, u8 (*analog)[2]) {
 	}
 }
 
+static void ZetaFreeCamTick() {
+	if (!g_zetaFreeCamOn) {
+		return;
+	}
+	const float sx = (ctrlCurrent.analog[1][CTRL_ANALOG_X] - 127.5f) / 127.5f;
+	const float sy = (ctrlCurrent.analog[1][CTRL_ANALOG_Y] - 127.5f) / 127.5f;  // positif = stik ke bawah
+	auto dead = [](float v) { return fabsf(v) < 0.2f ? 0.0f : v; };
+	// Stik ke kanan = kamera ke kanan; stik ke atas = kamera naik
+	g_zetaCam[0] -= dead(sx) * g_zetaCamSpeed / 60.0f;
+	g_zetaCam[1] += dead(sy) * g_zetaCamSpeed / 60.0f;
+}
+
 void __ZetaComboRecord(int seconds) {
 	std::lock_guard<std::mutex> guard(ctrlMutex);
 	zetaComboFrames.clear();
@@ -188,6 +201,7 @@ static void __CtrlUpdateLatch()
 
 	ReplayApplyCtrl(buttons, ctrlCurrent.analog, t);
 	ZetaComboApply(buttons, ctrlCurrent.analog);
+	ZetaFreeCamTick();
 
 	// Copy in the current data to the current buffer.
 	ctrlBufs[ctrlBuf] = ctrlCurrent;

@@ -951,7 +951,9 @@ extern Config g_Config;
 
 // ZetaPSP free cam: geser kamera, tidak disimpan
 inline float g_zetaCam[3] = {};
-inline std::atomic<int> g_zetaCamHits{0};  // berapa kali geseran kamera dipakai GPU
+inline std::atomic<int> g_zetaCamHits{0};
+inline bool g_zetaFreeCamOn = false;   // stik kanan menggeser kamera
+inline float g_zetaCamSpeed = 100.0f;  // satuan per detik pada stik penuh  // berapa kali geseran kamera dipakai GPU
 
 // Mode 2 = render ringan + skip 2, 4 = render ringan, 5 = render ringan + skip 1, 1 = skip 1
 inline bool ZetaLightRender() { return g_Config.iZetaFps60Mode == 2 || g_Config.iZetaFps60Mode == 4 || g_Config.iZetaFps60Mode == 5; }

@@ -570,7 +570,17 @@ public:
 		} else if (fill_) {
 			ZetaRound(dc, bounds_, bounds_.h * 0.5f, fill_);
 		}
-		dc.DrawTextRect(dc.GetTheme().uiFont, text_, bounds_, color_, ALIGN_CENTER);
+		auto font = dc.GetTheme().uiFont;
+		float tw = 0.0f, th = 0.0f;
+		dc.MeasureText(font, 1.0f, 1.0f, text_, &tw, &th);
+		if (tw > bounds_.w - 16.0f) {
+			font = dc.GetTheme().uiFontSmall;
+			dc.MeasureText(font, 1.0f, 1.0f, text_, &tw, &th);
+			if (tw > bounds_.w - 16.0f) font = dc.GetTheme().uiFontTiny;
+		}
+		dc.PushScissor(bounds_);
+		dc.DrawTextRect(font, text_, bounds_, color_, ALIGN_CENTER);
+		dc.PopScissor();
 		if (underline_) {
 			ZetaRound(dc, Bounds(bounds_.x + 12.0f, bounds_.y2() - 4.0f, bounds_.w - 24.0f, 4.0f), 2.0f, 0xFFFFFFFF);
 		}
@@ -627,7 +637,7 @@ protected:
 		LinearLayout *side = root_->Add(new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(220.0f, FILL_PARENT, Margins(16))));
 		side->SetSpacing(8.0f);
 		side->Add(new TextView("XYZ MENU"))->SetBig(true);
-		std::string_view names[5] = { ZT("Theme"), ZT("Tools"), ZT("Coming soon"), ZT("Camera and buttons"), ZT("Button style") };
+		std::string_view names[5] = { ZT("Theme"), ZT("Tools"), ZT("Coming soon"), ZT("Controls"), ZT("Button style") };
 		for (int i = 0; i < 5; i++) {
 			const bool on = section_ == i;
 			side->Add(new ZetaText(names[i], 200.0f, 48.0f, on ? ZetaAccent() : 0, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
@@ -665,7 +675,7 @@ protected:
 			}
 		} else if (section_ == 1) {
 			auto button = [page](std::string_view text) {
-				return page->Add(new ZetaText(text, 320.0f, 48.0f, 0x40FFFFFF, 0xFFFFFFFF));
+				return page->Add(new ZetaText(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
 			};
 			if (g_Config.bEnableWlan) {
 				page->Add(new TextView(ZT("Offline only. Turn networking off first.")));
@@ -847,7 +857,7 @@ protected:
 			}
 		} else if (section_ == 3) {
 			auto button = [page](std::string_view text) {
-				return page->Add(new ZetaText(text, 360.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
+				return page->Add(new ZetaText(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
 			};
 			const std::string_view presets[6] = { ZT("L2/R2: Off"), ZT("L2/R2: Quick system (load, fast forward)"), ZT("L2/R2: Quick save (save, load)"),
 				ZT("L2/R2: Macro fighting/sports (Square+Cross, Triangle+Circle)"), ZT("L2/R2: Shooter (aim, fire)"), ZT("L2/R2: Racing (brake, gas)") };
@@ -877,7 +887,34 @@ protected:
 				RecreateViews();
 			});
 			page->Add(new TextView(ZT("Free cam (beta, 3D games only)")));
-			page->Add(new TextView(g_zetaCamHits.load() > 0 ? ZT("Camera status: used by the GPU") : ZT("Camera status: not used by the GPU yet")));
+			page->Add(new TextView(g_zetaCamHits.load() > 0 ? ZT("Free cam: working, the game received the shift") : ZT("Free cam: not working yet, the game has not received the shift")));
+			button(g_zetaFreeCamOn ? ZT("Free cam joystick: ON") : ZT("Free cam joystick: OFF"))->OnClick.Add([this](EventParams &) {
+				g_zetaFreeCamOn = !g_zetaFreeCamOn;
+				TouchControlConfig &touch = g_Config.touchControlsLandscape;
+				// Stik kanan layar dipakai sebagai joystick kamera; bentuknya kembali seperti semula saat dimatikan
+				static bool prevShow = false, prevCustom = false, saved = false;
+				if (g_zetaFreeCamOn) {
+					if (!saved) {
+						prevShow = touch.touchRightAnalogStick.show;
+						prevCustom = g_Config.bRightAnalogCustom;
+						saved = true;
+					}
+					touch.touchRightAnalogStick.show = true;
+					g_Config.bRightAnalogCustom = false;
+				} else if (saved) {
+					touch.touchRightAnalogStick.show = prevShow;
+					g_Config.bRightAnalogCustom = prevCustom;
+					saved = false;
+				}
+				g_OSD.Show(OSDType::MESSAGE_INFO, g_zetaFreeCamOn ? ZT("Free cam on: right stick moves the camera") : ZT("Free cam off"));
+				RecreateViews();
+			});
+			button(std::string(ZT("Free cam speed")) + ": " + std::to_string((int)g_zetaCamSpeed))->OnClick.Add([this](EventParams &) {
+				g_zetaCamSpeed = g_zetaCamSpeed >= 5000.0f ? 10.0f : g_zetaCamSpeed * (g_zetaCamSpeed >= 1000.0f ? 5.0f : (g_zetaCamSpeed >= 100.0f ? 10.0f : 10.0f));
+				RecreateViews();
+			});
+			page->Add(new TextView(ZT("Tap a direction, close the menu, play 2 seconds, then reopen to read the status")));
+			page->Add(new TextView(g_zetaCamHits.load() > 0 ? ZT("Free cam: working, the game received the shift") : ZT("Free cam: not working yet, the game has not received the shift")));
 			auto move = [this](int axis, float dir) {
 				if (g_Config.bEnableWlan) return;
 				g_zetaCam[axis] += dir * step_;
@@ -910,7 +947,7 @@ private:
 	int section_ = 0;
 	static inline int preset_ = 0;
 	static inline int comboSec_ = 5;
-	float step_ = 1.0f;
+	static inline float step_ = 1.0f;  // tetap saat keluar-masuk menu
 };
 
 UIScreen *CreateZetaXyzScreen(const Path &gamePath) {

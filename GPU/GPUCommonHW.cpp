@@ -411,8 +411,9 @@ void GPUCommonHW::CheckConfigChanged(const DisplayLayoutConfig &config) {
 	// ZetaPSP free cam: dicek di thread GPU, jadi aman. Kalau geseran berubah, unggah ulang matriks kamera.
 	static float zetaCamLast[3] = {};
 	if (zetaCamLast[0] != g_zetaCam[0] || zetaCamLast[1] != g_zetaCam[1] || zetaCamLast[2] != g_zetaCam[2]) {
+		for (int i = 0; i < 3; i++) gstate.viewMatrix[9 + i] += g_zetaCam[i] - zetaCamLast[i];
 		memcpy(zetaCamLast, g_zetaCam, sizeof(zetaCamLast));
-		gstate_c.Dirty(DIRTY_VIEWMATRIX);
+		gstate_c.Dirty(DIRTY_VIEWMATRIX | DIRTY_WORLD_VIEW_PROJ_MATRIX | DIRTY_VIEW_PROJ_MATRIX | DIRTY_CULL_MATRIX);
 	}
 	if (configChanged_) {
 		ClearCacheNextFrame();

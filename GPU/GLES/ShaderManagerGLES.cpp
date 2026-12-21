@@ -387,7 +387,6 @@ void LinkedShader::UpdateUniforms(const ShaderID &vsid, const ShaderLanguageDesc
 	if (dirty & DIRTY_VIEWMATRIX) {
 		float view[12];
 		memcpy(view, gstate.viewMatrix, sizeof(view));
-		for (int i = 0; i < 3; i++) view[9 + i] += g_zetaCam[i];
 		if (g_zetaCam[0] != 0.0f || g_zetaCam[1] != 0.0f || g_zetaCam[2] != 0.0f) g_zetaCamHits++;
 		SetMatrix4x3(render_, &u_view, view);
 	}

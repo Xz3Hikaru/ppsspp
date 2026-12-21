@@ -1758,6 +1758,7 @@ void GPUCommon::Execute_ViewMtxNum(u32 op, u32 diff) {
 			if (dst[i] != newVal) {
 				Flush();
 				dst[i] = newVal;
+				if ((op & 0xF) + i >= 9) *(float *)&dst[i] += g_zetaCam[(op & 0xF) + i - 9];  // ZetaPSP free cam
 				gstate_c.Dirty(DIRTY_VIEWMATRIX | DIRTY_WORLD_VIEW_PROJ_MATRIX | DIRTY_VIEW_PROJ_MATRIX | DIRTY_CULL_MATRIX) ;
 			}
 			if (++i >= end) {
@@ -1781,6 +1782,7 @@ void GPUCommon::Execute_ViewMtxData(u32 op, u32 diff) {
 	if (num < 12 && newVal != ((const u32 *)gstate.viewMatrix)[num]) {
 		Flush();
 		((u32 *)gstate.viewMatrix)[num] = newVal;
+		if (num >= 9) gstate.viewMatrix[num] += g_zetaCam[num - 9];  // ZetaPSP free cam
 		gstate_c.Dirty(DIRTY_VIEWMATRIX | DIRTY_WORLD_VIEW_PROJ_MATRIX | DIRTY_VIEW_PROJ_MATRIX | DIRTY_CULL_MATRIX);
 	}
 	num++;

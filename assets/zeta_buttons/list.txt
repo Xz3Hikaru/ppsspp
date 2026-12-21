@@ -1,5 +1,5 @@
 default|Default
-zc|Zeta Controller
+zc|PlayStation 3 Controller
 s01|Aethersx2
 s03|PlayStation v1 - Black v1
 s04|PlayStation v1 - Black v2
