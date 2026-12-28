@@ -55,6 +55,7 @@ public:
 	struct PlayTime {
 		int totalTimePlayed;
 		double startTime;  // time_now_d() time
+		double lastUpdateTime;  // time_now_d() time
 		uint64_t lastTimePlayed;  // UTC Unix time for portability.
 	};
 
@@ -62,6 +63,8 @@ public:
 	void Start(std::string_view gameId);
 	void Stop(std::string_view gameId);
 	void Reset(std::string_view gameId);
+	// Call every frame while playing. A long gap between calls (the computer asleep) isn't counted.
+	void Update();
 
 	void Load(const Section *section);
 	void Save(Section *section);
@@ -70,6 +73,7 @@ public:
 
 private:
 	std::map<std::string, PlayTime, std::less<>> tracker_;
+	std::string activeGameId_;
 };
 
 struct ConfigSetting;
@@ -196,6 +200,10 @@ public:
 
 	// Use dev-store.ppsspp.org for the Homebrew Store (--dev-store). Not saved.
 	bool bDevStore = false;
+	// Shown on the main and About screens instead of PPSSPP_GIT_VERSION (--version-override). Not saved.
+	std::string sVersionOverride;
+	// No Exit button on the main screen, like the iOS App Store build (--no-exit-button). Not saved.
+	bool bHideExitButton = false;
 
 	// Debugger
 	bool bAutoRun;  // start immediately
@@ -265,7 +273,7 @@ public:
 	bool bDisableHTTPS;
 
 	bool bShrinkIfWindowSmall;
-	bool bSeparateSASThread;
+	bool bSASMixingThread;
 	int iIOTimingMethod;
 	int iLockedCPUSpeed;
 	bool bAutoSaveSymbolMap;
@@ -292,6 +300,7 @@ public:
 	int iAskForExitConfirmationAfterSeconds;
 	int iUIScaleFactor;  // In 8ths of powers of two.
 	int iDisableHLE;
+	bool bLLEUtilityDialogs;  // Experimental: run the firmware's utility.prx for MsgDialog and OSK.
 	int iForceEnableHLE;  // The opposite of DisableHLE: puts the HLE back for a module that has graduated to always running for real. Saved as ForceEnableHLEFlags, and the way out if one of those turns out to break a game.
 
 	int iScreenRotation;  // Screen rotation lock. Only supported on Android and possibly other mobile platforms.
@@ -420,6 +429,9 @@ public:
 	float fRemoteScrollPosition;
 	bool bReportAccurateFreeStorageSpace;
 	int iBloomHack; //0 = off, 1 = safe, 2 = balanced, 3 = aggressive
+	bool b3DCameraHacks;  // Turns on the four below, and the camera offsets. Not on VR.
+	float fFieldOfViewPercentage;
+	float fProjectionAspectRatio;  // Relative to 480:272.
 	int iSkipGPUReadbackMode;  // 0 = off, 1 = skip, 2 = to texture
 	bool bShaderCache;  // Hidden ini-only setting, useful for debugging shader compile times.
 	bool bUberShaderVertex;
@@ -644,6 +656,7 @@ public:
 	bool bEncryptSave;
 	// /CONFIG/SYSTEM/umd_autoboot: whether the VSH starts an inserted disc by itself.
 	bool bVshUmdAutoboot;
+	int iXmbDiscImageSource;  // XmbDiscImageSource
 	// /CONFIG/SYSTEM/XMB (language and button_assign are iLanguage and iButtonPreference).
 	int iXmbThemeType;
 	int iXmbThemeColorMode;
@@ -732,19 +745,19 @@ public:
 	bool bEnableVR;
 	bool bEnable6DoF;
 	bool bEnableStereo;
+	bool bSwapStereoEyes;
 	bool bEnableImmersiveVR;
 	bool bForce72Hz;
-	bool bForceVR;
 	bool bManualForceVR;
 	bool bPassthrough;
 	bool bRescaleHUD;
+	float fVRFieldOfViewPercentage;
 	float fCameraDistance;
 	float fCameraHeight;
 	float fCameraSide;
 	float fCameraPitch;
 	float fCanvasDistance;
 	float fCanvas3DDistance;
-	float fFieldOfViewPercentage;
 	float fHeadUpDisplayScale;
 
 	// Debugger
@@ -898,6 +911,13 @@ public:
 		settingsNotToSave_.push_back(configSetting);
 	}
 
+	// Sets every bool setting with this ini key (in any section) to value for the rest of the run, also
+	// over game-specific configs, and doesn't save it. False if there's no such setting.
+	bool ForceBoolSetting(std::string_view iniKey, bool value);
+	// Resets the touch control layouts (like the Reset button on the layout screen) for the rest of the
+	// run, also over game-specific configs, and doesn't save them.
+	void ForceDefaultTouchLayout();
+
 private:
 	void LoadStandardControllerIni();
 
@@ -929,6 +949,8 @@ private:
 	// A set make more sense, but won't have many entry, and I dont want to include the whole std::set header here
 	std::vector<std::string> appendedConfigUpdatedGames_;
 	std::vector<void *> settingsNotToSave_;
+	std::vector<std::pair<bool *, bool>> forcedBools_;
+	bool forceDefaultTouchLayout_ = false;
 
 	bool ShouldSaveSetting(const void *configSetting) const;
 };

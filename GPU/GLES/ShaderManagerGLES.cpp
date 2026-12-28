@@ -16,7 +16,6 @@
 // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
 
 #if defined(_WIN32) && defined(SHADERLOG)
-#include <cstring>
 #include "Common/CommonWindows.h"
 #endif
 
@@ -306,7 +305,8 @@ void LinkedShader::UpdateUniforms(const ShaderID &vsid, const ShaderLanguageDesc
 	// Update any dirty uniforms before we draw
 	if (dirty & DIRTY_PROJMATRIX) {
 		Matrix4x4 matrix;
-		memcpy(&matrix, gstate.projMatrix, 16 * sizeof(float));
+		float temp[16];
+		memcpy(&matrix, GetRenderProjMatrix(temp), 16 * sizeof(float));
 		render_->SetUniformM4x4(&u_proj, matrix.m);
 	}
 	if (dirty & DIRTY_FRAMEBUFFER_DIM) {
@@ -385,10 +385,8 @@ void LinkedShader::UpdateUniforms(const ShaderID &vsid, const ShaderLanguageDesc
 		SetMatrix4x3(render_, &u_world, gstate.worldMatrix);
 	}
 	if (dirty & DIRTY_VIEWMATRIX) {
-		float view[12];
-		memcpy(view, gstate.viewMatrix, sizeof(view));
-		if (g_zetaCam[0] != 0.0f || g_zetaCam[1] != 0.0f || g_zetaCam[2] != 0.0f) g_zetaCamHits++;
-		SetMatrix4x3(render_, &u_view, view);
+		float temp[12];
+		SetMatrix4x3(render_, &u_view, GetRenderViewMatrix(temp));
 	}
 	if (dirty & DIRTY_TEXMATRIX) {
 		SetMatrix4x3(render_, &u_texmtx, gstate.tgenMatrix);
@@ -609,7 +607,7 @@ Shader *ShaderManagerGLES::ApplyVertexShader(bool useHWTransform, u32 vertexType
 }
 
 LinkedShader *ShaderManagerGLES::ApplyFragmentShader(VShaderID VSID, Shader *vs, const ComputedPipelineState &pipelineState, ClipInfoFlags clipInfoFlags, bool pixelMapped) {
-	DirtyDepalIfPixelMappedChanged(pixelMapped);
+	DirtyDepalForDraw(pixelMapped);
 	uint64_t dirty = gstate_c.GetDirtyUniforms();
 	if (dirty) {
 		if (lastShader_)
@@ -762,7 +760,7 @@ enum class CacheDetectFlags {
 };
 
 #define CACHE_HEADER_MAGIC 0x83277592
-#define CACHE_VERSION 48
+#define CACHE_VERSION 52
 
 struct CacheHeader {
 	uint32_t magic;

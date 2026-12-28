@@ -1,4 +1,3 @@
-#include <cstring>
 #include <algorithm>
 #include <cmath>
 
@@ -36,15 +35,17 @@ void UpdateRotation(float rotMatrix[4], bool useBufferedRendering) {
 	}
 }
 
-// The part of a video texture the frame fills: as much as was written there (see
-// TextureCacheCommon::ApplyTextureFinish), or 480x272 if that isn't known. The VSH's UMD Video
-// player converts 480 rows, and its strips wrap around a texture they fill the width of.
+// The part of a video texture the frame fills: 480x272, or more where more was written there (see
+// TextureCacheCommon::ApplyTextureFinish). The VSH's UMD Video player converts 480 rows, and its
+// strips wrap around a texture they fill the width of. A smaller frame doesn't shrink it: Judie
+// no Atelier draws more of the texture than its 368-wide video, and what's in memory past the frame (black)
+// is what should show there, not the frame's last column stretched.
 int VideoFrameWidth() {
-	return gstate_c.videoColumns > 0 ? gstate_c.videoColumns : 480;
+	return std::max(gstate_c.videoColumns, 480);
 }
 
 int VideoFrameHeight() {
-	return gstate_c.videoRows > 0 ? gstate_c.videoRows : 272;
+	return std::max(gstate_c.videoRows, 272);
 }
 
 bool VideoClampsS() {
@@ -104,7 +105,8 @@ void BaseUpdateUniforms(UB_VS_FS_Base *ub, uint64_t dirtyUniforms, bool useBuffe
 	}
 
 	if (dirtyUniforms & DIRTY_PROJMATRIX) {
-		CopyMatrix4x4(ub->proj, gstate.projMatrix);
+		float temp[16];
+		CopyMatrix4x4(ub->proj, GetRenderProjMatrix(temp));
 		ub->rotation = useBufferedRendering ? 0 : (float)g_display.rotation;
 	}
 
@@ -131,10 +133,6 @@ void BaseUpdateUniforms(UB_VS_FS_Base *ub, uint64_t dirtyUniforms, bool useBuffe
 		Vec4F32 vpOffset = Vec4F32::LoadF24x4(&gstate.viewportxcenter);
 		vpScale.Store(ub->vpScale);
 		vpOffset.Store(ub->vpOffset);
-		if (gstate_c.tolerantDepthEqual) {
-			// A multiple of the 1/8 the vertex shader snaps Z to, so it moves every vertex the same.
-			ub->vpOffset[2] += tolerantDepthEqualOffset;
-		}
 		ub->NaN = std::numeric_limits<float>::quiet_NaN();  // Used in the shader for range culling.
 	}
 
@@ -145,10 +143,8 @@ void BaseUpdateUniforms(UB_VS_FS_Base *ub, uint64_t dirtyUniforms, bool useBuffe
 		ConvertMatrix4x3To3x4Transposed(ub->world, gstate.worldMatrix);
 	}
 	if (dirtyUniforms & DIRTY_VIEWMATRIX) {
-		float view[12];
-		memcpy(view, gstate.viewMatrix, sizeof(view));
-		if (g_zetaCam[0] != 0.0f || g_zetaCam[1] != 0.0f || g_zetaCam[2] != 0.0f) g_zetaCamHits++;
-		ConvertMatrix4x3To3x4Transposed(ub->view, view);
+		float temp[12];
+		ConvertMatrix4x3To3x4Transposed(ub->view, GetRenderViewMatrix(temp));
 	}
 	if (dirtyUniforms & DIRTY_TEXMATRIX) {
 		ConvertMatrix4x3To3x4Transposed(ub->tex, gstate.tgenMatrix);
@@ -281,10 +277,15 @@ void VRUpdateUniforms(UB_VS_FS_Base *base, UB_VS_VR *vr, uint64_t dirtyUniforms)
 	}
 }
 
-void DirtyDepalIfPixelMappedChanged(bool pixelMapped) {
-	if (gstate_c.shaderDepalMode != ShaderDepalMode::OFF && pixelMapped != gstate_c.depalPixelMapped) {
+void DirtyDepalForDraw(bool pixelMapped) {
+	// The locked byte only holds for the draw the software transform worked it out for. Through mode always goes
+	// through it, so a value left over from a culled draw can't reach a hardware transformed one.
+	const u8 lockedByte = gstate.isModeThrough() ? gstate_c.nextDepalLockedByte : 0;
+	gstate_c.nextDepalLockedByte = 0;
+	if (gstate_c.shaderDepalMode != ShaderDepalMode::OFF && (pixelMapped != gstate_c.depalPixelMapped || lockedByte != gstate_c.depalLockedByte)) {
 		gstate_c.Dirty(DIRTY_DEPAL);
 	}
+	gstate_c.depalLockedByte = lockedByte;
 }
 
 uint32_t PackDepalBits(bool pixelMapped) {
@@ -298,7 +299,7 @@ uint32_t PackDepalBits(bool pixelMapped) {
 	// maybe we can share it somehow.
 	// TODO: Handle replaced textures.
 	bool bilinear = gstate.isMagnifyFilteringEnabled() && !pixelMapped;
-	switch (g_Config.iTexFiltering) {
+	switch (GetTextureFilteringSetting()) {
 	case TEX_FILTER_FORCE_NEAREST:
 		bilinear = false;
 		break;
@@ -313,6 +314,15 @@ uint32_t PackDepalBits(bool pixelMapped) {
 	if (bilinear) {
 		// Poke in a bilinear filter flag in the top bit.
 		val |= 0x80000000;
+	}
+	if (gstate_c.shaderDepalMode == ShaderDepalMode::CLUT8) {
+		if (gstate_c.depalSmoothClut8) {
+			val |= 0x40000000;
+		}
+		if (gstate_c.depalLockedByte) {
+			// Bits 24-26 are the format.
+			val |= 0x08000000 | ((u32)(gstate_c.depalLockedByte - 1) << 28);
+		}
 	}
 	return val;
 }
