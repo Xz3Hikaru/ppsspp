@@ -429,14 +429,24 @@ void EmuScreen::ProcessGameBoot(const Path &filename) {
 	_dbg_assert_(loadingViewVisible_);
 	_dbg_assert_(loadingViewColor_);
 
-	if (loadingViewColor_)
-		loadingViewColor_->Divert(0xFFFFFFFF, 0.75f);
-	if (loadingViewVisible_)
-		loadingViewVisible_->Divert(UI::V_VISIBLE, 0.75f);
+	if (gameBoot_ && gameBoot_->IsPlaying()) {
+		showLoadingViewAfterGameBoot_ = true;
+	} else {
+		ShowLoadingView();
+	}
 
 	screenManager()->getDrawContext()->ResetStats();
 
 	System_PostUIMessage(UIMessage::GAME_SELECTED, filename.c_str());
+}
+
+void EmuScreen::ShowLoadingView() {
+	if (loadingViewColor_) {
+		loadingViewColor_->Divert(0xFFFFFFFF, 0.75f);
+	}
+	if (loadingViewVisible_) {
+		loadingViewVisible_->Divert(UI::V_VISIBLE, 0.75f);
+	}
 }
 
 // Only call this on successful boot.
@@ -1673,6 +1683,13 @@ void EmuScreen::update() {
 	if (gameBoot_) {
 		gameBoot_->Update();
 	}
+	// The intro ended or was skipped: if the game is still loading, say so.
+	if (showLoadingViewAfterGameBoot_ && !(gameBoot_ && gameBoot_->IsPlaying())) {
+		showLoadingViewAfterGameBoot_ = false;
+		if (bootPending_) {
+			ShowLoadingView();
+		}
+	}
 
 	// The HOME button's quit screen.
 	const bool gameRunning = PSP_IsInited() && !bootPending_ && coreState == CORE_RUNNING_CPU && !PSP_HasBootRequest();
@@ -1958,8 +1975,8 @@ ScreenRenderFlags EmuScreen::PreRender(ScreenRenderMode mode) {
 	}
 
 	using namespace Draw;
-	// The software renderer always renders buffered (see System.cpp), so it can't run inside the backbuffer pass.
-	skipBufferEffects_ = g_Config.bSkipBufferEffects && !g_Config.bSoftwareRendering;
+	// The software renderer always renders buffered, so it can't run inside the backbuffer pass. Check the GPU that's running: deleting the game config can change bSoftwareRendering mid-game.
+	skipBufferEffects_ = g_Config.bSkipBufferEffects && PSP_CoreParameter().gpuCore != GPUCORE_SOFTWARE;
 	UpdateGameOutput();
 	if (!skipBufferEffects_ && PSP_IsInited()) {
 		if (ShouldRunEmulation(mode)) {
@@ -2255,7 +2272,7 @@ ScreenRenderFlags EmuScreen::RunEmulation(bool skipBufferEffects) {
 			// The right time to run this
 			if (ScreenshotNotifyPostGameRender(draw) && skipBufferEffects) {
 				// Need to restore the backbuffer render pass, it probably got destroyed.
-				draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::CLEAR, RPAction::CLEAR}, "BackBuffer");
+				draw->BindFramebufferAsRenderTarget(draw->GetPrimarySwapchain(), {RPAction::CLEAR, RPAction::CLEAR, RPAction::CLEAR, 0xFF000000}, "BackBuffer");
 			}
 		}
 	}
