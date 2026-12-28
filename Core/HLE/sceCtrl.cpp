@@ -151,16 +151,20 @@ static void ZetaComboApply(u32 &buttons, u8 (*analog)[2]) {
 	}
 }
 
-static void ZetaFreeCamTick() {
+static void ZetaFreeCamTick(u32 &buttons, u8 (*analog)[2]) {
 	if (!g_zetaFreeCamOn) {
 		return;
 	}
-	const float sx = (ctrlCurrent.analog[1][CTRL_ANALOG_X] - 127.5f) / 127.5f;
-	const float sy = (ctrlCurrent.analog[1][CTRL_ANALOG_Y] - 127.5f) / 127.5f;  // positif = stik ke bawah
+	const float sx = (analog[1][CTRL_ANALOG_X] - 127.5f) / 127.5f;
+	const float sy = (analog[1][CTRL_ANALOG_Y] - 127.5f) / 127.5f;  // positif = stik ke bawah
 	auto dead = [](float v) { return fabsf(v) < 0.2f ? 0.0f : v; };
-	// Stik ke kanan = kamera ke kanan; stik ke atas = kamera naik
-	g_zetaCam[0] -= dead(sx) * g_zetaCamSpeed / 60.0f;
-	g_zetaCam[1] += dead(sy) * g_zetaCamSpeed / 60.0f;
+	ZetaCamAdd(0, dead(sx) * g_zetaCamSpeed / 60.0f);    // kanan = kamera ke kanan
+	ZetaCamAdd(1, -dead(sy) * g_zetaCamSpeed / 60.0f);   // atas = kamera naik
+	if (buttons & CTRL_LTRIGGER) ZetaCamAdd(2, -g_zetaCamSpeed / 60.0f);  // L = lebih dekat
+	if (buttons & CTRL_RTRIGGER) ZetaCamAdd(2, g_zetaCamSpeed / 60.0f);   // R = lebih jauh
+	// Game dibekukan dari input supaya tidak ada tekanan tidak sengaja
+	buttons = 0;
+	analog[0][CTRL_ANALOG_X] = analog[0][CTRL_ANALOG_Y] = CTRL_ANALOG_CENTER;
 }
 
 void __ZetaComboRecord(int seconds) {
@@ -201,7 +205,7 @@ static void __CtrlUpdateLatch()
 
 	ReplayApplyCtrl(buttons, ctrlCurrent.analog, t);
 	ZetaComboApply(buttons, ctrlCurrent.analog);
-	ZetaFreeCamTick();
+	ZetaFreeCamTick(buttons, ctrlCurrent.analog);
 
 	// Copy in the current data to the current buffer.
 	ctrlBufs[ctrlBuf] = ctrlCurrent;

@@ -15,6 +15,7 @@
 // Official git repository and contact information can be found at
 // https://github.com/hrydgard/ppsspp and http://www.ppsspp.org/.
 
+#include "Common/System/OSD.h"
 #include <algorithm>
 
 #include "Common/Data/Color/RGBAUtil.h"
@@ -1024,10 +1025,111 @@ UI::ViewGroup *CreatePadLayout(const TouchControlConfig &config, float xres, flo
 	return new GamepadEmuView(config, xres, yres, pause, controlMapper, new UI::LayoutParams(UI::FILL_PARENT, UI::FILL_PARENT));
 }
 
+// ZetaPSP free cam: layar bersih tanpa tombol. Satu jari menggeser kamera, dua jari mencubit untuk zoom.
+class ZetaCamPad : public UI::View {
+public:
+	ZetaCamPad(UI::LayoutParams *lp) : UI::View(lp) {}
+	void GetContentDimensions(const UIContext &dc, float &w, float &h) const override { w = 0.0f; h = 0.0f; }
+	bool CanBeFocused() const override { return false; }
+	bool Touch(const TouchInput &input) override {
+		const bool down = (input.flags & TouchInputFlags::DOWN) != 0;
+		const bool up = (input.flags & (TouchInputFlags::UP | TouchInputFlags::CANCEL)) != 0;
+		const bool move = (input.flags & TouchInputFlags::MOVE) != 0;
+		if (down) {
+			// Ketuk tanda X di tengah atas untuk keluar
+			if (fabsf(input.x - bounds_.centerX()) < 48.0f && input.y < bounds_.y + 44.0f) {
+				exitId_ = input.id;
+				return true;
+			}
+			for (auto &p : pointers_) {
+				if (!p.active) {
+					p = { true, input.id, input.x, input.y };
+					break;
+				}
+			}
+			lastDist_ = Distance();
+			return true;
+		}
+		if (up) {
+			if (exitId_ == input.id) {
+				exitId_ = -1;
+				if (fabsf(input.x - bounds_.centerX()) < 48.0f && input.y < bounds_.y + 44.0f) {
+					g_zetaFreeCamOn = false;
+					g_OSD.Show(OSDType::MESSAGE_INFO, "Free cam off");
+					System_PostUIMessage(UIMessage::RECREATE_VIEWS);
+				}
+				return true;
+			}
+			for (auto &p : pointers_) {
+				if (p.active && p.id == input.id) p.active = false;
+			}
+			lastDist_ = Distance();
+			return true;
+		}
+		if (move) {
+			Pointer *self = nullptr;
+			int count = 0;
+			for (auto &p : pointers_) {
+				if (p.active) {
+					count++;
+					if (p.id == input.id) self = &p;
+				}
+			}
+			if (!self) {
+				return false;
+			}
+			const float scale = g_zetaCamSpeed * 2.0f / std::max(1.0f, bounds_.w);
+			const float dx = input.x - self->x, dy = input.y - self->y;
+			self->x = input.x;
+			self->y = input.y;
+			if (count == 1) {
+				ZetaCamAdd(0, dx * scale);    // geser kanan = kamera ke kanan
+				ZetaCamAdd(1, -dy * scale);   // geser atas = kamera naik
+			} else if (count >= 2) {
+				const float d = Distance();
+				ZetaCamAdd(2, -(d - lastDist_) * scale);  // jari menjauh = lebih dekat
+				lastDist_ = d;
+			}
+			return true;
+		}
+		return false;
+	}
+	void Draw(UIContext &dc) override {
+		const float cx = bounds_.centerX();
+		const Bounds pill(cx - 48.0f, bounds_.y + 6.0f, 96.0f, 32.0f);
+		dc.FillRect(UI::Drawable(0x70000000), pill);
+		dc.DrawTextRect(dc.GetTheme().uiFontSmall, "FREE CAM   X", pill, 0xFFFFFFFF, ALIGN_CENTER);
+	}
+
+private:
+	struct Pointer {
+		bool active;
+		int id;
+		float x, y;
+	};
+	float Distance() const {
+		const Pointer *a = nullptr, *b = nullptr;
+		for (const auto &p : pointers_) {
+			if (!p.active) continue;
+			if (!a) a = &p; else if (!b) b = &p;
+		}
+		return (a && b) ? hypotf(a->x - b->x, a->y - b->y) : 0.0f;
+	}
+	Pointer pointers_[2] = {};
+	float lastDist_ = 0.0f;
+	int exitId_ = -1;
+};
+
 GamepadEmuView::GamepadEmuView(const TouchControlConfig &config, float xres, float yres, bool *pause, ControlMapper *controlMapper, UI::LayoutParams *layoutParams)
 	: UI::AnchorLayout(layoutParams)
 {
 	if (!g_Config.bShowTouchControls) {
+		return;
+	}
+
+	if (g_zetaFreeCamOn) {
+		// Free cam: semua tombol disembunyikan agar tidak tertekan tanpa sengaja
+		Add(new ZetaCamPad(new UI::AnchorLayoutParams(UI::FILL_PARENT, UI::FILL_PARENT, 0.0f, 0.0f, 0.0f, 0.0f)));
 		return;
 	}
 

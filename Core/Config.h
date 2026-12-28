@@ -984,8 +984,17 @@ extern Config g_Config;
 inline float g_zetaCam[3] = {};
 inline std::atomic<int> g_zetaCamHits{0};
 inline bool g_zetaFreeCamOn = false;   // stik kanan menggeser kamera
-inline float g_zetaCamSpeed = 100.0f;  // satuan per detik pada stik penuh  // berapa kali geseran kamera dipakai GPU
+inline float g_zetaCamSpeed = 5.0f;  // satuan per detik pada stik penuh  // berapa kali geseran kamera dipakai GPU
 
 // Mode 2 = render ringan + skip 2, 4 = render ringan, 5 = render ringan + skip 1, 1 = skip 1
 inline bool ZetaLightRender() { return g_Config.iZetaFps60Mode == 2 || g_Config.iZetaFps60Mode == 4 || g_Config.iZetaFps60Mode == 5; }
+// ZetaPSP free cam memakai kamera 3D resmi: sisi (kiri/kanan), tinggi, jarak
+inline void ZetaCamAdd(int axis, float amount) {
+	g_Config.b3DCameraHacks = true;
+	float *f = axis == 0 ? &g_Config.fCameraSide : (axis == 1 ? &g_Config.fCameraHeight : &g_Config.fCameraDistance);
+	*f = std::min(150.0f, std::max(-150.0f, *f + amount));
+}
+inline void ZetaCamReset() {
+	g_Config.fCameraSide = g_Config.fCameraHeight = g_Config.fCameraDistance = g_Config.fCameraPitch = 0.0f;
+}
 inline int ZetaSkipCount() { const int m = g_Config.iZetaFps60Mode; return m == 1 ? 1 : (m == 2 ? 2 : (m == 5 ? 1 : 0)); }

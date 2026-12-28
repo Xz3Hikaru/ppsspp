@@ -633,6 +633,16 @@ static std::string_view ZT(const char *en) {
 	return GetI18NCategory(I18NCat::MAINMENU)->T(en);
 }
 
+static std::string ZetaNum(float v) {
+	char b[32];
+	snprintf(b, sizeof(b), "%.1f", v);
+	return b;
+}
+
+static std::string ZetaCamText() {
+	return std::string(ZT("Camera")) + ": " + ZetaNum(g_Config.fCameraSide) + " / " + ZetaNum(g_Config.fCameraHeight) + " / " + ZetaNum(g_Config.fCameraDistance);
+}
+
 static const uint32_t zetaAccents[9] = {  // ABGR
 	0xFFFFFFFF, 0xFFFF8A2D, 0xFF6BC922, 0xFF1AD4FF, 0xFF1A8CFF, 0xFF3A3AE8, 0xFFD846D8, 0xFFE8D41F, 0xFF5A74FF,
 };
@@ -922,7 +932,7 @@ protected:
 				RecreateViews();
 			});
 			page->Add(new TextView(ZT("Free cam (beta, 3D games only)")));
-			page->Add(new TextView(g_zetaCamHits.load() > 0 ? ZT("Free cam: working, the game received the shift") : ZT("Free cam: not working yet, the game has not received the shift")));
+			page->Add(new TextView(ZetaCamText()));
 			button(g_zetaFreeCamOn ? ZT("Free cam joystick: ON") : ZT("Free cam joystick: OFF"))->OnClick.Add([this](EventParams &) {
 				g_zetaFreeCamOn = !g_zetaFreeCamOn;
 				TouchControlConfig &touch = g_Config.touchControlsLandscape;
@@ -945,30 +955,30 @@ protected:
 				RecreateViews();
 			});
 			button(std::string(ZT("Free cam speed")) + ": " + std::to_string((int)g_zetaCamSpeed))->OnClick.Add([this](EventParams &) {
-				g_zetaCamSpeed = g_zetaCamSpeed >= 5000.0f ? 10.0f : g_zetaCamSpeed * (g_zetaCamSpeed >= 1000.0f ? 5.0f : (g_zetaCamSpeed >= 100.0f ? 10.0f : 10.0f));
+				g_zetaCamSpeed = g_zetaCamSpeed >= 50.0f ? 2.0f : (g_zetaCamSpeed >= 20.0f ? 50.0f : (g_zetaCamSpeed >= 10.0f ? 20.0f : (g_zetaCamSpeed >= 5.0f ? 10.0f : 5.0f)));
 				RecreateViews();
 			});
 			page->Add(new TextView(ZT("Tap a direction, close the menu, play 2 seconds, then reopen to read the status")));
-			page->Add(new TextView(g_zetaCamHits.load() > 0 ? ZT("Free cam: working, the game received the shift") : ZT("Free cam: not working yet, the game has not received the shift")));
+			page->Add(new TextView(ZetaCamText()));
 			auto move = [this](int axis, float dir) {
 				if (g_Config.bEnableWlan) return;
-				g_zetaCam[axis] += dir * step_;
-				g_OSD.Show(OSDType::MESSAGE_INFO, "Kamera: " + std::to_string((int)g_zetaCam[0]) + ", " + std::to_string((int)g_zetaCam[1]) + ", " + std::to_string((int)g_zetaCam[2]));
+				ZetaCamAdd(axis, dir * step_);
+				g_OSD.Show(OSDType::MESSAGE_INFO, ZetaCamText());
 				System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
 			};
 			const std::string_view dirs[6] = { ZT("Left"), ZT("Right"), ZT("Up"), ZT("Down"), ZT("Closer"), ZT("Farther") };
 			for (int i = 0; i < 6; i++) {
 				button(dirs[i])->OnClick.Add([move, i](EventParams &) {
-					move(i / 2, (i == 0 || i == 3 || i == 4) ? 1.0f : -1.0f);
+					move(i / 2, (i == 1 || i == 2 || i == 5) ? 1.0f : -1.0f);
 				});
 			}
-			button(std::string(ZT("Step")) + ": " + std::to_string((int)step_))->OnClick.Add([this](EventParams &) {
-				step_ = step_ >= 1000.0f ? 1.0f : step_ * 10.0f;
+			button(std::string(ZT("Step")) + ": " + ZetaNum(step_))->OnClick.Add([this](EventParams &) {
+				step_ = step_ >= 10.0f ? 0.5f : (step_ >= 5.0f ? 10.0f : (step_ >= 2.0f ? 5.0f : (step_ >= 1.0f ? 2.0f : 1.0f)));
 				RecreateViews();
 			});
 			button(ZT("Reset camera"))->OnClick.Add([](EventParams &) {
-				g_zetaCam[0] = g_zetaCam[1] = g_zetaCam[2] = 0.0f;
-				g_OSD.Show(OSDType::MESSAGE_INFO, "Kamera: " + std::to_string((int)g_zetaCam[0]) + ", " + std::to_string((int)g_zetaCam[1]) + ", " + std::to_string((int)g_zetaCam[2]));
+				ZetaCamReset();
+				g_OSD.Show(OSDType::MESSAGE_INFO, ZetaCamText());
 				System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
 			});
 		} else {
