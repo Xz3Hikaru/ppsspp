@@ -1501,7 +1501,12 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		@Override
 		public void onReceive(android.content.Context context, Intent intent) {
 			if (!m_hasNoNativeBinary) {
-				NativeApp.sendMessageFromJava("zeta_batt", String.valueOf(intent.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0)));
+				int status = intent.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+				int scale = intent.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+				int level = intent.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+				boolean charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
+				NativeApp.sendMessageFromJava("zeta_batt", intent.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0)
+						+ "," + (level < 0 || scale <= 0 ? -1 : level * 100 / scale) + "," + (charging ? 1 : 0));
 			}
 		}
 	};
@@ -2044,6 +2049,10 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	public boolean processCommand(String command, String params) {
 		SurfaceView surfView = mSurfaceView;
 		if (command.equals("launchBrowser")) {
+			if (params.startsWith("zetavideo://")) {
+				startActivity(new Intent(this, ZetaVideoActivity.class).putExtra("path", Uri.decode(params.substring(12))));
+				return true;
+			}
 			if (params.startsWith("zetahd://open")) {
 				startActivity(new Intent(this, ZetaHdActivity.class).putExtra("lang", Uri.parse(params).getQueryParameter("lang")));
 				return true;

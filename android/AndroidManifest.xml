@@ -118,6 +118,10 @@
 			android:theme="@android:style/Theme.Material.NoActionBar"
 			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
 			android:exported="false" />
+		<activity android:name=".ZetaVideoActivity"
+			android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+			android:exported="false" />
 		<activity android:name=".ImageResultProxyActivity"
 			android:theme="@style/Theme.ProxyTransparent"
 			android:launchMode="standard" />

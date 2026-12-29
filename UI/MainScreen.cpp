@@ -35,6 +35,8 @@
 #include "Common/UI/Root.h"
 #include "Common/UI/Context.h"
 #include "UI/ZetaSaveBackup.h"
+#include "UI/ZetaScreens.h"
+#include "Core/Core.h"
 #include "Common/UI/PopupScreens.h"
 #include "Common/UI/View.h"
 #include "Common/UI/ViewGroup.h"
@@ -950,9 +952,55 @@ protected:
 				});
 			}
 #endif
-			button(g_Config.bZetaMonitor ? ZT("Performance monitor: ON") : ZT("Performance monitor: OFF"))->OnClick.Add([this](EventParams &) {
-				g_Config.bZetaMonitor = !g_Config.bZetaMonitor;
+			const char *monitor = !g_Config.bZetaMonitor ? ZL("Monitor performa: MATI", "Performance monitor: OFF") :
+				g_Config.bZetaMonitorFull ? ZL("Monitor performa: LENGKAP", "Performance monitor: FULL") : ZL("Monitor performa: RINGKAS", "Performance monitor: SHORT");
+			button(monitor)->OnClick.Add([this](EventParams &) {
+				if (!g_Config.bZetaMonitor) {
+					g_Config.bZetaMonitor = true;
+					g_Config.bZetaMonitorFull = true;
+				} else if (g_Config.bZetaMonitorFull) {
+					g_Config.bZetaMonitorFull = false;
+				} else {
+					g_Config.bZetaMonitor = false;
+				}
 				RecreateViews();
+			});
+			if (!gamePath_.empty() && !g_Config.bEnableWlan) {
+				button(ZL("Screenshot (tekan lalu kembali ke game)", "Screenshot (tap, then return to game)"))->OnClick.Add([](EventParams &) {
+					g_zetaShotFrames = 3;
+					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Kembali ke game untuk mengambil gambar.", "Return to the game to take the picture."));
+				});
+				button(g_zetaPauseRequest ? ZL("Jeda frame: NYALA", "Frame pause: ON") : ZL("Jeda frame: MATI", "Frame pause: OFF"))->OnClick.Add([this](EventParams &) {
+					g_zetaPauseRequest = !g_zetaPauseRequest;
+					if (!g_zetaPauseRequest && Core_IsStepping())
+						Core_Resume();
+					RecreateViews();
+				});
+			}
+			const std::string sleep = std::string("Sleep timer: ") + (g_zetaSleepMinutes ? std::to_string(g_zetaSleepMinutes) + ZL(" menit", " min") : ZL("MATI", "OFF"));
+			button(sleep)->OnClick.Add([this](EventParams &) {
+				g_zetaSleepMinutes = g_zetaSleepMinutes == 0 ? 15 : g_zetaSleepMinutes == 15 ? 30 : g_zetaSleepMinutes == 30 ? 60 : 0;
+				g_zetaSleepAt = g_zetaSleepMinutes ? time_now_d() + g_zetaSleepMinutes * 60.0 : 0.0;
+				RecreateViews();
+			});
+			button(g_Config.bZetaPadUI ? "Gamepad UI: ON" : "Gamepad UI: OFF")->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaPadUI = !g_Config.bZetaPadUI;
+				RecreateViews();
+			});
+			if (g_Config.bZetaPadUI) {
+				page->Add(new TextView(ZL("Muncul setelah tombol gamepad ditekan. Geser dengan jari kalau tidak dikunci.", "Appears after you press a gamepad button. Drag it with a finger when unlocked.")));
+				button(g_Config.bZetaPadLock ? ZL("Posisi: DIKUNCI", "Position: LOCKED") : ZL("Posisi: BEBAS", "Position: FREE"))->OnClick.Add([this](EventParams &) {
+					g_Config.bZetaPadLock = !g_Config.bZetaPadLock;
+					RecreateViews();
+				});
+				page->Add(new PopupSliderChoice(&g_Config.iZetaPadSize, 50, 200, 100, ZL("Ukuran gamepad", "Gamepad size"), 10, screenManager(), "%"));
+			}
+			button("Multiplayer")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ZetaMultiScreen());
+			});
+			ZetaVideoDir();
+			button("Video Player")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ZetaVideoScreen());
 			});
 			button(g_Config.bZetaInputShow ? ZT("Input Show: ON") : ZT("Input Show: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaInputShow = !g_Config.bZetaInputShow;

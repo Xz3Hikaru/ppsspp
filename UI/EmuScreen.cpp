@@ -31,6 +31,8 @@ using namespace std::placeholders;
 #include "Common/UI/UI.h"
 #include "Core/ELF/ParamSFO.h"
 #include "UI/ZetaSaveBackup.h"
+#include "UI/ZetaOverlay.h"
+#include "UI/ZetaBug.h"
 #include "Common/UI/Context.h"
 #include "Common/UI/Tween.h"
 #include "Common/UI/View.h"
@@ -224,7 +226,37 @@ bool EmuScreen::bootAllowStorage(const Path &filename) {
 	return false;
 }
 
+// ZetaPSP Mode Aman: menghitung penutupan mendadak di menit pertama.
+static Path g_zetaBootMark;
+static double g_zetaBootTime = 0.0;
+
+static void ZetaBootStart(const Path &filename) {
+	if (g_zetaBootTime > 0.0 || filename.empty())
+		return;
+	g_zetaBootMark = GetSysDirectory(DIRECTORY_SYSTEM) / ("zeta_boot_" + std::to_string(std::hash<std::string>()(filename.ToString())));
+	std::string text;
+	File::ReadBinaryFileToString(g_zetaBootMark, &text);
+	const int count = atoi(text.c_str());
+	if (count >= 2) {
+		g_Config.bEnableCheats = false;
+		g_OSD.Show(OSDType::MESSAGE_WARNING, ZL("Mode Aman: game ini 2x tertutup mendadak. Cheat dimatikan. Coba ganti Vulkan/OpenGL atau nyalakan Anti Lag.",
+			"Safe mode: this game closed unexpectedly twice. Cheats are off. Try switching Vulkan/OpenGL or turn on Anti Lag."), 12.0f);
+	}
+	File::WriteStringToFile(true, std::to_string(count + 1), g_zetaBootMark);
+	g_zetaBootTime = time_now_d();
+}
+
+// Selamat melewati menit pertama, atau keluar dengan normal.
+static void ZetaBootOk() {
+	if (g_zetaBootTime > 0.0) {
+		File::Delete(g_zetaBootMark);
+		g_zetaBootTime = 0.0;
+	}
+}
+
 void EmuScreen::ProcessGameBoot(const Path &filename) {
+	if (bootPending_)
+		ZetaBootStart(filename);
 	if (!bootPending_ && !readyToFinishBoot_) {
 		// Nothing to do.
 		return;
@@ -454,6 +486,7 @@ void EmuScreen::ShowLoadingView() {
 // Only call this on successful boot.
 void EmuScreen::bootComplete() {
 	ZetaBackupSaves(g_paramSFO.GetDiscID());
+	g_zetaPauseRequest = false;
 
 	__DisplayListenFlip([](void *userdata) {
 		EmuScreen *scr = (EmuScreen *)userdata;
@@ -564,6 +597,8 @@ void EmuScreen::bootComplete() {
 }
 
 EmuScreen::~EmuScreen() {
+	ZetaBootOk();
+	g_zetaPauseRequest = false;
 	g_controlMapper.RemoveListener(this);
 
 	std::string gameID = g_paramSFO.GetValueString("DISC_ID");
@@ -1293,6 +1328,9 @@ InputMode EmuScreen::PassInputToMapper() const {
 }
 
 bool EmuScreen::key(const KeyInput &key) {
+	if ((key.deviceId >= DEVICE_ID_PAD_0 && key.deviceId <= DEVICE_ID_PAD_9) || (key.deviceId >= DEVICE_ID_XINPUT_0 && key.deviceId < DEVICE_ID_XINPUT_0 + 4)) {
+		g_zetaPadSeen = true;
+	}
 	// Any key skips the PSP's intro.
 	if (gameBoot_ && gameBoot_->IsPlaying()) {
 		if (key.flags & KeyInputFlags::DOWN) {
@@ -1320,6 +1358,25 @@ bool EmuScreen::key(const KeyInput &key) {
 
 bool EmuScreen::touch(const TouchInput &touch) {
 	System_Notify(SystemNotification::ACTIVITY);
+
+	// ZetaPSP: tombol jeda dan geser Gamepad UI
+	if (g_zetaPauseRequest && (touch.flags & TouchInputFlags::DOWN)) {
+		if (g_zetaResumeRect.Contains(touch.x, touch.y)) {
+			g_zetaPauseRequest = false;
+			if (Core_IsStepping())
+				Core_Resume();
+			return true;
+		}
+		if (g_zetaStepRect.Contains(touch.x, touch.y)) {
+			if (Core_IsStepping()) {
+				Core_Resume();
+				frameStep_ = true;
+			}
+			return true;
+		}
+	}
+	if (g_Config.bZetaPadUI && g_zetaPadSeen && ZetaPadTouch(touch, screenManager()->getUIContext()->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode())))
+		return true;
 
 	// A tap skips the PSP's intro.
 	if (gameBoot_ && gameBoot_->IsPlaying()) {
@@ -1788,6 +1845,7 @@ void EmuScreen::update() {
 		errLoadingFile.append(err->T("Error loading file", "Could not load game"));
 		errLoadingFile.append("\n");
 		errLoadingFile.append(errorMessage_);
+		errLoadingFile.append(ZetaBugExplain(errorMessage_, gamePath_));
 
 		// Can't really use the MessagePopupScreen here because we don't have a good looking background.
 		screenManager()->push(new PromptScreen(gamePath_, errLoadingFile, di->T("OK"), ""));
@@ -2302,7 +2360,7 @@ bool EmuScreen::hasVisibleUI() {
 	// Regular but uncommon UI.
 	if (saveStatePreview_->GetVisibility() != UI::V_GONE || loadingSpinner_->GetVisibility() == UI::V_VISIBLE || saveStateSpinner_->GetVisibility() == UI::V_VISIBLE)
 		return true;
-	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow)
+	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_zetaPauseRequest)
 		return true;
 	DisplayLayoutConfig &config = g_Config.GetDisplayLayoutConfig(GetDeviceOrientation());
 	if (config.bEnableCardboardVR || g_Config.bEnableNetworkChat)
@@ -2359,46 +2417,14 @@ static void DrawZetaInputShow(UIContext &dc, const Bounds &bounds) {
 	dc.Flush();
 }
 
-// ZetaPSP: monitor performa.
-static void DrawZetaMonitor(UIContext &dc, const Bounds &bounds) {
-	static double last = 0.0, start = 0.0, sum = 0.0, worst = 0.0;
-	static int frames = 0;
-	static std::string text;
-	const double now = time_now_d();
-	if (last > 0.0 && now - last < 0.5) {
-		sum += now - last;
-		worst = std::max(worst, now - last);
-		frames++;
-	}
-	last = now;
-	if (now - start >= 1.0 && frames > 0) {
-		float vps, fps, actual;
-		__DisplayGetFPS(&vps, &fps, &actual);
-		int ramKB = 0;
-		std::string status;
-		if (File::ReadSysTextFileToString(Path("/proc/self/status"), &status)) {
-			const size_t at = status.find("VmRSS:");
-			if (at != std::string::npos) ramKB = atoi(status.c_str() + at + 6);
-		}
-		char buf[160];
-		snprintf(buf, sizeof(buf), "FPS %.0f  %.1f ms (max %.0f)  RAM %d MB", actual, sum * 1000.0 / frames, worst * 1000.0, ramKB / 1024);
-		text = buf;
-		if (g_Config.iZetaBatteryTemp > 0) {
-			snprintf(buf, sizeof(buf), "  %.1f C%s", g_Config.iZetaBatteryTemp / 10.0f, g_Config.iZetaBatteryTemp >= 430 ? " !" : "");
-			text += buf;
-		}
-		sum = worst = 0.0;
-		frames = 0;
-		start = now;
-	}
-	if (text.empty()) return;
-	const uint32_t color = g_Config.iZetaBatteryTemp >= 430 ? 0xFF4060FF : 0xFFFFFFFF;
-	dc.DrawText(dc.GetTheme().uiFontTiny, text, bounds.centerX() + 1.0f, bounds.y + 5.0f, 0xC0000000, ALIGN_HCENTER);
-	dc.DrawText(dc.GetTheme().uiFontTiny, text, bounds.centerX(), bounds.y + 4.0f, color, ALIGN_HCENTER);
-	dc.Flush();
-}
-
 void EmuScreen::renderUI() {
+	ZetaTick(!g_Config.bEnableWlan);
+	if (g_zetaShotFrames > 0 && --g_zetaShotFrames == 0) {
+		TakeUserScreenshot(true);
+	}
+	if (g_zetaBootTime > 0.0 && time_now_d() - g_zetaBootTime > 60.0) {
+		ZetaBootOk();
+	}
 	using namespace Draw;
 
 	DrawContext *draw = screenManager()->getDrawContext();
@@ -2428,6 +2454,12 @@ void EmuScreen::renderUI() {
 		}
 		if (g_Config.bZetaMonitor) {
 			DrawZetaMonitor(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
+		}
+		if (g_Config.bZetaPadUI && g_zetaPadSeen) {
+			DrawZetaPad(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
+		}
+		if (g_zetaPauseRequest) {
+			DrawZetaPauseBar(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}
 		if (g_Config.bZetaInputShow) {
 			DrawZetaInputShow(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));

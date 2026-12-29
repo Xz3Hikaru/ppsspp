@@ -1567,7 +1567,11 @@ extern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_sendMessageFromJava(JNI
 		// The game browser only adds the SD card button if there's one.
 		System_PostUIMessage(UIMessage::RECREATE_VIEWS);
 	} else if (msg == "zeta_batt") {
-		g_Config.iZetaBatteryTemp = atoi(prm.c_str());
+		int temp = 0, level = -1, charging = 0;
+		sscanf(prm.c_str(), "%d,%d,%d", &temp, &level, &charging);
+		g_Config.iZetaBatteryTemp = temp;
+		g_Config.iZetaBatteryLevel = level;
+		g_Config.bZetaCharging = charging != 0;
 	} else if (msg == "sustained_perf_supported") {
 		sustainedPerfSupported = true;
 	} else if (msg == "external_display_blocked") {

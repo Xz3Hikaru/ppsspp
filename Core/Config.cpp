@@ -1572,6 +1572,13 @@ static constexpr ConfigSetting systemParamSettings[] = {
 	ConfigSetting("ZetaLagSkip", SETTING(g_Config, iZetaLagSkip), 0, CfgFlag::PER_GAME),
 	ConfigSetting("ZetaLagAutoSkip", SETTING(g_Config, bZetaLagAutoSkip), false, CfgFlag::PER_GAME),
 	ConfigSetting("ZetaLagTex", SETTING(g_Config, iZetaLagTex), 1, CfgFlag::PER_GAME),
+	ConfigSetting("ZetaMonitorFull", SETTING(g_Config, bZetaMonitorFull), true, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaPadUI", SETTING(g_Config, bZetaPadUI), false, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaPadLock", SETTING(g_Config, bZetaPadLock), false, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaPadX", SETTING(g_Config, iZetaPadX), 50, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaPadY", SETTING(g_Config, iZetaPadY), 80, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaPadSize", SETTING(g_Config, iZetaPadSize), 100, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaHostIP", SETTING(g_Config, sZetaHostIP), "", CfgFlag::DEFAULT),
 	ConfigSetting("ZetaInputShow", SETTING(g_Config, bZetaInputShow), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTimeZone", SETTING(g_Config, iZetaTimeZone), 0, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "Time zone").Choices(zetaTimeZoneNames),
 	ConfigSetting("ParamTimeFormat", SETTING(g_Config, iTimeFormat), PSP_SYSTEMPARAM_TIME_FORMAT_24HR, CfgFlag::PER_GAME)

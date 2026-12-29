@@ -744,6 +744,15 @@ public:
 	bool bZetaMonitor = false;
 	int iZetaBatteryTemp = 0;  // tidak disimpan
 	bool bZetaAntiLag = false;
+	int iZetaBatteryLevel = -1;  // tidak disimpan
+	bool bZetaCharging = false;  // tidak disimpan
+	bool bZetaMonitorFull = true;
+	bool bZetaPadUI = false;
+	bool bZetaPadLock = false;
+	int iZetaPadX = 50;
+	int iZetaPadY = 80;
+	int iZetaPadSize = 100;
+	std::string sZetaHostIP;
 	int iZetaLagRes = 0;
 	int iZetaLagSkip = 0;
 	bool bZetaLagAutoSkip = false;
