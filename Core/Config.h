@@ -740,6 +740,7 @@ public:
 	int iZetaAccentB = 255;
 	int iZetaDim = 40;
 	bool bZetaInputShow = false;
+	bool bZetaHD = false;
 	int iZetaTimeZone = 0;  // 0=WIB, 1=WITA, 2=WIT
 	int iZetaFps60Mode = 0;  // 0=off, 1=standard phone, 2=low-end phone
 	bool bZetaBgm = false;

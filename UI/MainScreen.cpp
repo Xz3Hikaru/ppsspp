@@ -883,6 +883,17 @@ protected:
 					screenManager()->push(new CwCheatScreen(gamePath_));
 				});
 			}
+#if PPSSPP_PLATFORM(ANDROID)
+			button(g_Config.bZetaHD ? ZT("ZetaHD: ON") : ZT("ZetaHD: OFF"))->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaHD = !g_Config.bZetaHD;
+				RecreateViews();
+			});
+			if (g_Config.bZetaHD) {
+				button(ZT("Open ZetaHD"))->OnClick.Add([](EventParams &) {
+					System_LaunchUrl(LaunchUrlType::BROWSER_URL, "zetahd://open");
+				});
+			}
+#endif
 			button(g_Config.bZetaInputShow ? ZT("Input Show: ON") : ZT("Input Show: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaInputShow = !g_Config.bZetaInputShow;
 				RecreateViews();

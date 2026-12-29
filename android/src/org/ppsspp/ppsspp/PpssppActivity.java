@@ -2029,6 +2029,10 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	public boolean processCommand(String command, String params) {
 		SurfaceView surfView = mSurfaceView;
 		if (command.equals("launchBrowser")) {
+			if (params.equals("zetahd://open")) {
+				startActivity(new Intent(this, ZetaHdActivity.class));
+				return true;
+			}
 			// Special case for twitter
 			if (params.startsWith("https://twitter.com/#!/")) {
 				try {
