@@ -34,6 +34,7 @@
 #include "Common/System/OSD.h"
 #include "Common/UI/Root.h"
 #include "Common/UI/Context.h"
+#include "Common/UI/PopupScreens.h"
 #include "Common/UI/View.h"
 #include "Common/UI/ViewGroup.h"
 
@@ -648,6 +649,9 @@ static const uint32_t zetaAccents[9] = {  // ABGR
 };
 
 static uint32_t ZetaAccent() {
+	if (g_Config.iZetaAccent == 9) {
+		return 0xFF000000 | ((g_Config.iZetaAccentB & 255) << 16) | ((g_Config.iZetaAccentG & 255) << 8) | (g_Config.iZetaAccentR & 255);
+	}
 	return zetaAccents[std::clamp(g_Config.iZetaAccent, 0, 8)];
 }
 
@@ -718,6 +722,48 @@ protected:
 					RecreateViews();
 				});
 			}
+			// ZetaPSP: Custom Theme
+			page->Add(new TextView("Custom Theme"));
+			auto wide = [page](std::string_view text, bool on) {
+				return page->Add(new ZetaText(text, 480.0f, 44.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF));
+			};
+			wide(ZT("Choose background image"), g_Config.iZetaTheme == 6)->OnClick.Add([this](EventParams &) {
+				const Path savePath = GetSysDirectory(DIRECTORY_SYSTEM) / "zeta_custom.img";
+				System_BrowseForImage(GetRequesterToken(), ZT("Choose background image"), savePath, [this, savePath](std::string_view value, int converted) {
+					// converted == 1: the platform already saved it to savePath.
+					if (converted != 1 && (value.empty() || !File::Copy(Path(value), savePath))) {
+						g_OSD.Show(OSDType::MESSAGE_ERROR, ZT("Could not load the image"));
+						return;
+					}
+					g_Config.iZetaTheme = 6;
+					UIBackgroundShutdown();
+					RecreateViews();
+				});
+			});
+			page->Add(new PopupSliderChoice(&g_Config.iZetaDim, 0, 80, 40, ZT("Background darkness"), 5, screenManager(), "%"));
+			int *rgb[3] = { &g_Config.iZetaAccentR, &g_Config.iZetaAccentG, &g_Config.iZetaAccentB };
+			const int def[3] = { 90, 200, 255 };
+			const std::string_view rgbNames[3] = { ZT("Red"), ZT("Green"), ZT("Blue") };
+			for (int i = 0; i < 3; i++) {
+				page->Add(new PopupSliderChoice(rgb[i], 0, 255, def[i], rgbNames[i], 5, screenManager()))->OnChange.Add([this](EventParams &) {
+					g_Config.iZetaAccent = 9;
+					UpdateTheme();
+					RecreateViews();
+				});
+			}
+			wide(ZT("Use my color"), g_Config.iZetaAccent == 9)->OnClick.Add([this](EventParams &) {
+				g_Config.iZetaAccent = 9;
+				UpdateTheme();
+				RecreateViews();
+			});
+			wide(ZT("Restore default theme"), false)->OnClick.Add([this](EventParams &) {
+				g_Config.iZetaTheme = 1;
+				g_Config.iZetaAccent = 0;
+				g_Config.iZetaDim = 40;
+				UpdateTheme();
+				UIBackgroundShutdown();
+				RecreateViews();
+			});
 		} else if (section_ == 1) {
 			auto button = [page](std::string_view text) {
 				return page->Add(new ZetaText(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
@@ -837,6 +883,10 @@ protected:
 					screenManager()->push(new CwCheatScreen(gamePath_));
 				});
 			}
+			button(g_Config.bZetaInputShow ? ZT("Input Show: ON") : ZT("Input Show: OFF"))->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaInputShow = !g_Config.bZetaInputShow;
+				RecreateViews();
+			});
 			const bool fpsOn = (g_Config.iShowStatusFlags & (int)ShowStatusFlags::FPS_COUNTER) != 0;
 			button(fpsOn ? ZT("Show FPS: ON") : ZT("Show FPS: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.iShowStatusFlags ^= (int)ShowStatusFlags::FPS_COUNTER;

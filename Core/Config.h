@@ -19,7 +19,7 @@
 
 #include <atomic>
 inline constexpr const char *zetaFps60ModeNames[] = { "Off", "Standard phone", "Low-end phone", "High-end phone" };
-inline constexpr const char *zetaThemeNames[] = { "Default", "Theme 1", "Theme 2", "Theme 3", "Theme 4", "Theme 5" };
+inline constexpr const char *zetaThemeNames[] = { "Default", "Theme 1", "Theme 2", "Theme 3", "Theme 4", "Theme 5", "Custom" };
 inline constexpr const char *zetaTimeZoneNames[] = { "WIB", "WITA", "WIT" };
 inline constexpr const char *zetaPcmRamNames[] = { "128 MB", "256 MB" };
 inline constexpr const char *zetaBgmVolumeNames[] = { "20%", "40%", "60%", "80%", "100%" };
@@ -735,6 +735,11 @@ public:
 	std::string sZetaButtonStyle;
 	bool bZetaSfxInit = false;
 	int iZetaAccent = 0;
+	int iZetaAccentR = 90;
+	int iZetaAccentG = 200;
+	int iZetaAccentB = 255;
+	int iZetaDim = 40;
+	bool bZetaInputShow = false;
 	int iZetaTimeZone = 0;  // 0=WIB, 1=WITA, 2=WIT
 	int iZetaFps60Mode = 0;  // 0=off, 1=standard phone, 2=low-end phone
 	bool bZetaBgm = false;

@@ -2317,6 +2317,44 @@ bool EmuScreen::hasVisibleUI() {
 	return false;
 }
 
+// ZetaPSP: Input Show, riwayat tombol yang baru ditekan (terbaru di bawah, hilang setelah 4 detik).
+static void DrawZetaInputShow(UIContext &dc, const Bounds &bounds) {
+	struct Entry { std::string text; double time; };
+	static std::vector<Entry> history;
+	static u32 prev = 0;
+	static const struct { u32 bit; const char *name; } keys[] = {
+		{ CTRL_UP, "↑" }, { CTRL_DOWN, "↓" }, { CTRL_LEFT, "←" }, { CTRL_RIGHT, "→" },
+		{ CTRL_TRIANGLE, "△" }, { CTRL_CIRCLE, "○" }, { CTRL_CROSS, "✕" }, { CTRL_SQUARE, "□" },
+		{ CTRL_LTRIGGER, "L" }, { CTRL_RTRIGGER, "R" }, { CTRL_START, "START" }, { CTRL_SELECT, "SELECT" },
+	};
+	const u32 cur = __CtrlPeekButtons();
+	const u32 pressed = cur & ~prev;
+	prev = cur;
+	const double now = time_now_d();
+	if (pressed) {
+		std::string text;
+		for (int i = 0; i < (int)ARRAY_SIZE(keys); i++) {
+			// Arah yang sedang ditahan ikut ditulis, supaya "→ + ○" terbaca.
+			if ((pressed & keys[i].bit) || (i < 4 && (cur & keys[i].bit))) {
+				if (!text.empty()) text += " ";
+				text += keys[i].name;
+			}
+		}
+		if (!text.empty()) history.push_back({ text, now });
+	}
+	while (!history.empty() && (history.size() > 8 || now - history.front().time > 4.0)) {
+		history.erase(history.begin());
+	}
+	if (history.empty()) return;
+	float y = bounds.y + bounds.h * 0.2f;
+	for (const Entry &e : history) {
+		dc.DrawText(dc.GetTheme().uiFont, e.text, bounds.x + 14.0f, y + 2.0f, 0xC0000000, ALIGN_LEFT);
+		dc.DrawText(dc.GetTheme().uiFont, e.text, bounds.x + 12.0f, y, 0xFFFFFFFF, ALIGN_LEFT);
+		y += 32.0f;
+	}
+	dc.Flush();
+}
+
 void EmuScreen::renderUI() {
 	using namespace Draw;
 
@@ -2344,6 +2382,9 @@ void EmuScreen::renderUI() {
 	if (PSP_IsInited()) {
 		if ((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::CONTROL) {
 			DrawControlMapperOverlay(ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()), g_controlMapper);
+		}
+		if (g_Config.bZetaInputShow) {
+			DrawZetaInputShow(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}
 		if (g_Config.iShowStatusFlags) {
 			// Top right, so it can't skip the side insets like the controls can.

@@ -368,6 +368,16 @@ static std::unique_ptr<Animation> g_Animation;
 static bool bgTextureInited = false;  // Separate variable because init could fail.
 
 void UIBackgroundInit(UIContext &dc) {
+	// ZetaPSP: latar Custom dari gambar pengguna. Kalau gagal dimuat, pakai latar bawaan.
+	if (g_Config.iZetaTheme == 6) {
+		const Path custom = GetSysDirectory(DIRECTORY_SYSTEM) / "zeta_custom.img";
+		if (File::Exists(custom)) {
+			bgTexture = CreateTextureFromFile(dc.GetDrawContext(), custom.c_str(), ImageFileType::DETECT, true);
+			if (bgTexture) {
+				return;
+			}
+		}
+	}
 	if (g_Config.iZetaTheme >= 1 && g_Config.iZetaTheme <= 5) {
 		char themeFile[32];
 		snprintf(themeFile, sizeof(themeFile), "zeta_theme%d.jpg", g_Config.iZetaTheme);
@@ -469,6 +479,13 @@ void DrawBackground(UIContext &dc, float alpha, Lin::Vec3 focus) {
 #else
 	double t = time_now_d();
 #endif
+
+	if (g_Config.iZetaTheme == 6 && g_Config.iZetaDim > 0) {
+		const uint32_t dim = (uint32_t)(std::clamp(g_Config.iZetaDim, 0, 80) * 255 / 100 * alpha) << 24;
+		dc.Begin();
+		dc.FillRect(UI::Drawable(dim), dc.GetBounds());
+		dc.Flush();
+	}
 
 	if (g_Animation) {
 		g_Animation->Draw(dc, t, alpha, focus);
