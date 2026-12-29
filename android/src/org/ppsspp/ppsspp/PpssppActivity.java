@@ -1496,7 +1496,6 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		Log.i(TAG, "onPause end");
 	}
 
-	@Override
 	// ZetaPSP: suhu baterai untuk monitor performa (dalam 0,1 derajat C).
 	private final android.content.BroadcastReceiver zetaBattery = new android.content.BroadcastReceiver() {
 		@Override
@@ -1508,6 +1507,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	};
 	private boolean zetaBatteryOn = false;
 
+	@Override
 	protected void onResume() {
 		if (!zetaBatteryOn) {
 			registerReceiver(zetaBattery, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
