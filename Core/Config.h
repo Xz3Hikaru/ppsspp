@@ -741,6 +741,13 @@ public:
 	int iZetaDim = 40;
 	bool bZetaInputShow = false;
 	bool bZetaHD = false;
+	bool bZetaMonitor = false;
+	int iZetaBatteryTemp = 0;  // tidak disimpan
+	bool bZetaAntiLag = false;
+	int iZetaLagRes = 0;
+	int iZetaLagSkip = 0;
+	bool bZetaLagAutoSkip = false;
+	int iZetaLagTex = 1;
 	int iZetaTimeZone = 0;  // 0=WIB, 1=WITA, 2=WIT
 	int iZetaFps60Mode = 0;  // 0=off, 1=standard phone, 2=low-end phone
 	bool bZetaBgm = false;

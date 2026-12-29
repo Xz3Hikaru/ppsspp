@@ -29,6 +29,8 @@ using namespace std::placeholders;
 #include "Common/Log/LogManager.h"
 #include "Common/UI/Root.h"
 #include "Common/UI/UI.h"
+#include "Core/ELF/ParamSFO.h"
+#include "UI/ZetaSaveBackup.h"
 #include "Common/UI/Context.h"
 #include "Common/UI/Tween.h"
 #include "Common/UI/View.h"
@@ -451,6 +453,8 @@ void EmuScreen::ShowLoadingView() {
 
 // Only call this on successful boot.
 void EmuScreen::bootComplete() {
+	ZetaBackupSaves(g_paramSFO.GetDiscID());
+
 	__DisplayListenFlip([](void *userdata) {
 		EmuScreen *scr = (EmuScreen *)userdata;
 		scr->HandleFlip();
@@ -2298,7 +2302,7 @@ bool EmuScreen::hasVisibleUI() {
 	// Regular but uncommon UI.
 	if (saveStatePreview_->GetVisibility() != UI::V_GONE || loadingSpinner_->GetVisibility() == UI::V_VISIBLE || saveStateSpinner_->GetVisibility() == UI::V_VISIBLE)
 		return true;
-	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0)
+	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow)
 		return true;
 	DisplayLayoutConfig &config = g_Config.GetDisplayLayoutConfig(GetDeviceOrientation());
 	if (config.bEnableCardboardVR || g_Config.bEnableNetworkChat)
@@ -2355,6 +2359,45 @@ static void DrawZetaInputShow(UIContext &dc, const Bounds &bounds) {
 	dc.Flush();
 }
 
+// ZetaPSP: monitor performa.
+static void DrawZetaMonitor(UIContext &dc, const Bounds &bounds) {
+	static double last = 0.0, start = 0.0, sum = 0.0, worst = 0.0;
+	static int frames = 0;
+	static std::string text;
+	const double now = time_now_d();
+	if (last > 0.0 && now - last < 0.5) {
+		sum += now - last;
+		worst = std::max(worst, now - last);
+		frames++;
+	}
+	last = now;
+	if (now - start >= 1.0 && frames > 0) {
+		float vps, fps, actual;
+		__DisplayGetFPS(&vps, &fps, &actual);
+		int ramKB = 0;
+		std::string status;
+		if (File::ReadSysTextFileToString(Path("/proc/self/status"), &status)) {
+			const size_t at = status.find("VmRSS:");
+			if (at != std::string::npos) ramKB = atoi(status.c_str() + at + 6);
+		}
+		char buf[160];
+		snprintf(buf, sizeof(buf), "FPS %.0f  %.1f ms (max %.0f)  RAM %d MB", actual, sum * 1000.0 / frames, worst * 1000.0, ramKB / 1024);
+		text = buf;
+		if (g_Config.iZetaBatteryTemp > 0) {
+			snprintf(buf, sizeof(buf), "  %.1f C%s", g_Config.iZetaBatteryTemp / 10.0f, g_Config.iZetaBatteryTemp >= 430 ? " !" : "");
+			text += buf;
+		}
+		sum = worst = 0.0;
+		frames = 0;
+		start = now;
+	}
+	if (text.empty()) return;
+	const uint32_t color = g_Config.iZetaBatteryTemp >= 430 ? 0xFF4060FF : 0xFFFFFFFF;
+	dc.DrawText(dc.GetTheme().uiFontTiny, text, bounds.centerX() + 1.0f, bounds.y + 5.0f, 0xC0000000, ALIGN_HCENTER);
+	dc.DrawText(dc.GetTheme().uiFontTiny, text, bounds.centerX(), bounds.y + 4.0f, color, ALIGN_HCENTER);
+	dc.Flush();
+}
+
 void EmuScreen::renderUI() {
 	using namespace Draw;
 
@@ -2382,6 +2425,9 @@ void EmuScreen::renderUI() {
 	if (PSP_IsInited()) {
 		if ((DebugOverlay)g_Config.iDebugOverlay == DebugOverlay::CONTROL) {
 			DrawControlMapperOverlay(ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()), g_controlMapper);
+		}
+		if (g_Config.bZetaMonitor) {
+			DrawZetaMonitor(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}
 		if (g_Config.bZetaInputShow) {
 			DrawZetaInputShow(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));

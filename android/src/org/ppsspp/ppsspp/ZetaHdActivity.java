@@ -14,6 +14,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -78,6 +79,17 @@ public class ZetaHdActivity extends Activity {
 
 	private class Bridge {
 		@JavascriptInterface
+		public String lang() {
+			String value = getIntent().getStringExtra("lang");
+			return value != null ? value : "";
+		}
+
+		@JavascriptInterface
+		public void toast(final String text) {
+			runOnUiThread(() -> Toast.makeText(ZetaHdActivity.this, text, Toast.LENGTH_LONG).show());
+		}
+
+		@JavascriptInterface
 		public String save(String name, String base64) {
 			try {
 				byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
@@ -91,15 +103,15 @@ public class ZetaHdActivity extends Activity {
 					try (OutputStream out = getContentResolver().openOutputStream(uri)) {
 						out.write(bytes);
 					}
-					return "Tersimpan di Pictures/ZetaHD.";
+					return "OK:Pictures/ZetaHD";
 				}
 				File file = new File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), safe);
 				try (OutputStream out = new FileOutputStream(file)) {
 					out.write(bytes);
 				}
-				return "Tersimpan di " + file.getAbsolutePath();
+				return "OK:" + file.getAbsolutePath();
 			} catch (Exception e) {
-				return "Gagal menyimpan: " + e.getMessage();
+				return String.valueOf(e.getMessage());
 			}
 		}
 	}

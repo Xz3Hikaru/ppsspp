@@ -1497,7 +1497,22 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	}
 
 	@Override
+	// ZetaPSP: suhu baterai untuk monitor performa (dalam 0,1 derajat C).
+	private final android.content.BroadcastReceiver zetaBattery = new android.content.BroadcastReceiver() {
+		@Override
+		public void onReceive(android.content.Context context, Intent intent) {
+			if (!m_hasNoNativeBinary) {
+				NativeApp.sendMessageFromJava("zeta_batt", String.valueOf(intent.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0)));
+			}
+		}
+	};
+	private boolean zetaBatteryOn = false;
+
 	protected void onResume() {
+		if (!zetaBatteryOn) {
+			registerReceiver(zetaBattery, new android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+			zetaBatteryOn = true;
+		}
 		ZetaBgm.onActivityResume(this);
 		super.onResume();
 		if (m_hasNoNativeBinary) {
@@ -2029,8 +2044,8 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	public boolean processCommand(String command, String params) {
 		SurfaceView surfView = mSurfaceView;
 		if (command.equals("launchBrowser")) {
-			if (params.equals("zetahd://open")) {
-				startActivity(new Intent(this, ZetaHdActivity.class));
+			if (params.startsWith("zetahd://open")) {
+				startActivity(new Intent(this, ZetaHdActivity.class).putExtra("lang", Uri.parse(params).getQueryParameter("lang")));
 				return true;
 			}
 			// Special case for twitter

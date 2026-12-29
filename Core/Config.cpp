@@ -1566,6 +1566,12 @@ static constexpr ConfigSetting systemParamSettings[] = {
 	ConfigSetting("ZetaAccentB", SETTING(g_Config, iZetaAccentB), 255, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaDim", SETTING(g_Config, iZetaDim), 40, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaHD", SETTING(g_Config, bZetaHD), false, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaMonitor", SETTING(g_Config, bZetaMonitor), false, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaAntiLag", SETTING(g_Config, bZetaAntiLag), false, CfgFlag::PER_GAME),
+	ConfigSetting("ZetaLagRes", SETTING(g_Config, iZetaLagRes), 0, CfgFlag::PER_GAME),
+	ConfigSetting("ZetaLagSkip", SETTING(g_Config, iZetaLagSkip), 0, CfgFlag::PER_GAME),
+	ConfigSetting("ZetaLagAutoSkip", SETTING(g_Config, bZetaLagAutoSkip), false, CfgFlag::PER_GAME),
+	ConfigSetting("ZetaLagTex", SETTING(g_Config, iZetaLagTex), 1, CfgFlag::PER_GAME),
 	ConfigSetting("ZetaInputShow", SETTING(g_Config, bZetaInputShow), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTimeZone", SETTING(g_Config, iZetaTimeZone), 0, CfgFlag::DEFAULT).Label(I18NCat::SYSTEM, "Time zone").Choices(zetaTimeZoneNames),
 	ConfigSetting("ParamTimeFormat", SETTING(g_Config, iTimeFormat), PSP_SYSTEMPARAM_TIME_FORMAT_24HR, CfgFlag::PER_GAME)

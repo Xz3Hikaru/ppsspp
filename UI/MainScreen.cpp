@@ -34,6 +34,7 @@
 #include "Common/System/OSD.h"
 #include "Common/UI/Root.h"
 #include "Common/UI/Context.h"
+#include "UI/ZetaSaveBackup.h"
 #include "Common/UI/PopupScreens.h"
 #include "Common/UI/View.h"
 #include "Common/UI/ViewGroup.h"
@@ -841,6 +842,60 @@ protected:
 					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
 					RecreateViews();
 				});
+				// ZetaPSP: profil per game, Anti Lag, pulihkan save
+				const std::string discID = g_paramSFO.GetDiscID();
+				button(g_Config.IsGameSpecific() ? ZT("Game profile: ON") : ZT("Game profile: OFF"))->OnClick.Add([this, discID](EventParams &) {
+					if (g_Config.IsGameSpecific()) {
+						g_Config.UnloadGameConfig();
+						g_Config.DeleteGameConfig(discID);
+					} else {
+						g_Config.CreateGameConfig(discID);
+						g_Config.SaveGameConfig(discID, discID);
+					}
+					System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
+					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+					RecreateViews();
+				});
+				button(g_Config.bZetaAntiLag ? ZT("Anti Lag: ON") : ZT("Anti Lag: OFF"))->OnClick.Add([this, discID](EventParams &) {
+					if (!g_Config.IsGameSpecific()) {
+						g_Config.CreateGameConfig(discID);
+						g_Config.SaveGameConfig(discID, discID);
+					}
+					if (!g_Config.bZetaAntiLag) {
+						g_Config.iZetaLagRes = g_Config.iInternalResolution;
+						g_Config.iZetaLagSkip = g_Config.iFrameSkip;
+						g_Config.bZetaLagAutoSkip = g_Config.bAutoFrameSkip;
+						g_Config.iZetaLagTex = g_Config.iTexScalingLevel;
+						g_Config.iInternalResolution = 1;
+						g_Config.iFrameSkip = 1;
+						g_Config.bAutoFrameSkip = true;
+						g_Config.iTexScalingLevel = 1;
+					} else {
+						g_Config.iInternalResolution = g_Config.iZetaLagRes;
+						g_Config.iFrameSkip = g_Config.iZetaLagSkip;
+						g_Config.bAutoFrameSkip = g_Config.bZetaLagAutoSkip;
+						g_Config.iTexScalingLevel = g_Config.iZetaLagTex;
+					}
+					g_Config.bZetaAntiLag = !g_Config.bZetaAntiLag;
+					g_Config.SaveGameConfig(discID, discID);
+					System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
+					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
+					RecreateViews();
+				});
+				button(ZT("Restore save backup"))->OnClick.Add([discID](EventParams &) {
+					static double armed = 0.0;
+					if (time_now_d() - armed > 5.0) {
+						armed = time_now_d();
+						g_OSD.Show(OSDType::MESSAGE_WARNING, ZT("Tap again to replace your save with the backup"));
+						return;
+					}
+					armed = 0.0;
+					if (ZetaRestoreSaves(discID)) {
+						g_OSD.Show(OSDType::MESSAGE_SUCCESS, ZT("Save restored. Load it from the game menu."));
+					} else {
+						g_OSD.Show(OSDType::MESSAGE_INFO, ZT("No different backup found"));
+					}
+				});
 				button(g_Config.bZetaAutoSave ? ZT("Autosave 5 min: ON") : ZT("Autosave 5 min: OFF"))->OnClick.Add([this](EventParams &) {
 					g_Config.bZetaAutoSave = !g_Config.bZetaAutoSave;
 					RecreateViews();
@@ -890,10 +945,15 @@ protected:
 			});
 			if (g_Config.bZetaHD) {
 				button(ZT("Open ZetaHD"))->OnClick.Add([](EventParams &) {
-					System_LaunchUrl(LaunchUrlType::BROWSER_URL, "zetahd://open");
+					const std::string url = "zetahd://open?lang=" + g_Config.sLanguageIni;
+					System_LaunchUrl(LaunchUrlType::BROWSER_URL, url.c_str());
 				});
 			}
 #endif
+			button(g_Config.bZetaMonitor ? ZT("Performance monitor: ON") : ZT("Performance monitor: OFF"))->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaMonitor = !g_Config.bZetaMonitor;
+				RecreateViews();
+			});
 			button(g_Config.bZetaInputShow ? ZT("Input Show: ON") : ZT("Input Show: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaInputShow = !g_Config.bZetaInputShow;
 				RecreateViews();
