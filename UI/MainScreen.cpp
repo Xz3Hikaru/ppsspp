@@ -1038,6 +1038,16 @@ protected:
 			button("Video Player")->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new ZetaVideoScreen());
 			});
+			button(g_Config.bZetaTime ? ZL("Kendali Waktu (L2 lambat, R2 cepat): ON", "Time Control (L2 slow, R2 fast): ON") : ZL("Kendali Waktu (L2 lambat, R2 cepat): OFF", "Time Control (L2 slow, R2 fast): OFF"))->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaTime = !g_Config.bZetaTime;
+				RecreateViews();
+			});
+			button(g_Config.bZetaRewind ? ZL("Putar Balik (L3): ON", "Rewind (L3): ON") : ZL("Putar Balik (L3): OFF", "Rewind (L3): OFF"))->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaRewind = !g_Config.bZetaRewind;
+				// PPSSPP menyimpan titik balik tiap sekian detik; 0 = mati.
+				g_Config.iRewindSnapshotInterval = g_Config.bZetaRewind ? 10 : 0;
+				RecreateViews();
+			});
 			button(g_Config.bZetaInputShow ? ZT("Input Show: ON") : ZT("Input Show: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaInputShow = !g_Config.bZetaInputShow;
 				RecreateViews();

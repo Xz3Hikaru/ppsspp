@@ -755,6 +755,8 @@ public:
 	bool bZetaPadTrig = true;
 	int iZetaPadStyle = 0;
 	bool bZetaPadBg = false;
+	bool bZetaTime = false;
+	bool bZetaRewind = false;
 	int iZetaPadBgAlpha = 80;
 	int iZetaPadBgZoom = 100;
 	int iZetaPadBgX = 50;

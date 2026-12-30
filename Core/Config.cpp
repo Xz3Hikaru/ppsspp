@@ -1577,6 +1577,8 @@ static constexpr ConfigSetting systemParamSettings[] = {
 	ConfigSetting("ZetaPadLock", SETTING(g_Config, bZetaPadLock), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaPadX", SETTING(g_Config, iZetaPadX), 50, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaPadY", SETTING(g_Config, iZetaPadY), 80, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaTime", SETTING(g_Config, bZetaTime), false, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaRewind", SETTING(g_Config, bZetaRewind), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaPadBg", SETTING(g_Config, bZetaPadBg), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaPadBgAlpha", SETTING(g_Config, iZetaPadBgAlpha), 80, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaPadBgZoom", SETTING(g_Config, iZetaPadBgZoom), 100, CfgFlag::DEFAULT),

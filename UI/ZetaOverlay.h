@@ -17,6 +17,7 @@
 #include "Core/Core.h"
 #include "Core/HLE/sceCtrl.h"
 #include "Core/HW/Display.h"
+#include "Core/System.h"
 #include "UI/Background.h"
 #include "UI/ZetaSkins.h"
 #include "UI/ZetaCommon.h"
@@ -258,6 +259,40 @@ static inline bool ZetaPadTouch(const TouchInput &touch, const Bounds &bounds) {
 	if (touch.flags & TouchInputFlags::UP)
 		finger = -1;
 	return true;
+}
+
+// L2/R2 gamepad dipakai ZetaPSP (tampilan atau waktu), jadi bawaan L2 = Pause dan R2 = percepat diabaikan.
+static inline bool ZetaL2Held() { return g_zetaPad.l2Key || g_zetaPad.lt > 0.15f; }
+static inline bool ZetaR2Held() { return g_zetaPad.r2Key || g_zetaPad.rt > 0.15f; }
+static inline bool ZetaOwnsTriggers() {
+	return g_Config.bZetaTime || (g_Config.bZetaPadUI && g_Config.bZetaPadTrig);
+}
+
+// Kendali Waktu: tahan L2 = gerak lambat (50%), tahan R2 = percepat. Khusus offline.
+static inline void ZetaTimeControl(bool offline) {
+	static bool slow = false, fast = false;
+	const bool on = g_Config.bZetaTime && offline && !Core_IsStepping();
+	const bool wantSlow = on && ZetaL2Held(), wantFast = on && !wantSlow && ZetaR2Held();
+	if (wantSlow != slow) {
+		slow = wantSlow;
+		PSP_CoreParameter().analogFpsLimit = 30;
+		PSP_CoreParameter().fpsLimit = slow ? FPSLimit::ANALOG : FPSLimit::NORMAL;
+	}
+	if (wantFast != fast) {
+		fast = wantFast;
+		PSP_CoreParameter().fastForward = fast;
+	}
+}
+
+// Tombol "Putar balik" di sisi kanan layar.
+inline Bounds g_zetaRewindRect;
+
+static inline void DrawZetaRewindButton(UIContext &dc, const Bounds &bounds) {
+	g_zetaRewindRect = Bounds(bounds.x2() - 92.0f, bounds.y + bounds.h * 0.30f, 80.0f, 50.0f);
+	dc.FillRect(UI::Drawable(0x90402818), g_zetaRewindRect);
+	dc.Flush();
+	dc.DrawTextRect(dc.GetTheme().uiFont, "<< L3", g_zetaRewindRect, 0xFFFFFFFF, ALIGN_CENTER);
+	dc.Flush();
 }
 
 // Tombol saat jeda.

@@ -911,6 +911,8 @@ void EmuScreen::ProcessVKey(VirtKey virtKey, bool down) {
 
 	switch (virtKey) {
 	case VIRTKEY_PAUSE:
+		if (down && ZetaOwnsTriggers() && ZetaL2Held())
+			break;
 		// Note: We don't check NetworkWarnUserIfOnlineAndCantSpeed, because we can keep
 		// running in the background of the menu.
 		if (down) {
@@ -1234,6 +1236,8 @@ void EmuScreen::ProcessVKey(VirtKey virtKey, bool down) {
 		}
 		break;
 	case VIRTKEY_FASTFORWARD:
+		if (down && ZetaOwnsTriggers() && ZetaR2Held())
+			break;
 		if (down && !NetworkWarnUserIfOnlineAndCantSpeed() && !bootPending_) {
 			/*
 			// This seems like strange behavior. Commented it out.
@@ -1357,6 +1361,10 @@ bool EmuScreen::touch(const TouchInput &touch) {
 	System_Notify(SystemNotification::ACTIVITY);
 
 	// ZetaPSP: tombol jeda dan geser Gamepad UI
+	if (g_Config.bZetaRewind && !g_Config.bEnableWlan && (touch.flags & TouchInputFlags::DOWN) && g_zetaRewindRect.Contains(touch.x, touch.y)) {
+		OnVKey(VIRTKEY_REWIND, true);
+		return true;
+	}
 	if (g_zetaPauseRequest && (touch.flags & TouchInputFlags::DOWN)) {
 		if (g_zetaResumeRect.Contains(touch.x, touch.y)) {
 			g_zetaPauseRequest = false;
@@ -2357,7 +2365,7 @@ bool EmuScreen::hasVisibleUI() {
 	// Regular but uncommon UI.
 	if (saveStatePreview_->GetVisibility() != UI::V_GONE || loadingSpinner_->GetVisibility() == UI::V_VISIBLE || saveStateSpinner_->GetVisibility() == UI::V_VISIBLE)
 		return true;
-	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_zetaPauseRequest)
+	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_Config.bZetaRewind || g_zetaPauseRequest)
 		return true;
 	DisplayLayoutConfig &config = g_Config.GetDisplayLayoutConfig(GetDeviceOrientation());
 	if (config.bEnableCardboardVR || g_Config.bEnableNetworkChat)
@@ -2415,6 +2423,14 @@ static void DrawZetaInputShow(UIContext &dc, const Bounds &bounds) {
 }
 
 void EmuScreen::renderUI() {
+	const bool zetaOffline = !g_Config.bEnableWlan;
+	ZetaTimeControl(zetaOffline);
+	// Putar Balik lewat L3 gamepad atau tombol layar.
+	static bool zetaL3 = false;
+	if (g_Config.bZetaRewind && zetaOffline && g_zetaPad.l3 && !zetaL3) {
+		OnVKey(VIRTKEY_REWIND, true);
+	}
+	zetaL3 = g_zetaPad.l3;
 	ZetaTick(!g_Config.bEnableWlan);
 	if (g_zetaShotFrames > 0 && --g_zetaShotFrames == 0) {
 		TakeUserScreenshot(true);
@@ -2457,6 +2473,9 @@ void EmuScreen::renderUI() {
 		}
 		if (g_zetaPauseRequest) {
 			DrawZetaPauseBar(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
+		}
+		if (g_Config.bZetaRewind && !g_Config.bEnableWlan) {
+			DrawZetaRewindButton(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}
 		if (g_Config.bZetaInputShow) {
 			DrawZetaInputShow(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
