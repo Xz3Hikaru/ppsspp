@@ -1119,6 +1119,9 @@ protected:
 				screenManager()->push(new GameSettingsScreen(gamePath_));
 			});
 			zmark(5);
+			button("Zeta Plugin (statistik, lapor bug)")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ZetaPluginScreen());
+			});
 			button("Auto-Patcher ISO")->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new ZetaPatchScreen());
 			});
@@ -1234,23 +1237,8 @@ protected:
 			page->Add(new TextView(ZetaCamText()));
 			button(g_zetaFreeCamOn ? ZT("Free cam joystick: ON") : ZT("Free cam joystick: OFF"))->OnClick.Add([this](EventParams &) {
 				g_zetaFreeCamOn = !g_zetaFreeCamOn;
-				TouchControlConfig &touch = g_Config.touchControlsLandscape;
-				// Stik kanan layar dipakai sebagai joystick kamera; bentuknya kembali seperti semula saat dimatikan
-				static bool prevShow = false, prevCustom = false, saved = false;
-				if (g_zetaFreeCamOn) {
-					if (!saved) {
-						prevShow = touch.touchRightAnalogStick.show;
-						prevCustom = g_Config.bRightAnalogCustom;
-						saved = true;
-					}
-					touch.touchRightAnalogStick.show = true;
-					g_Config.bRightAnalogCustom = false;
-				} else if (saved) {
-					touch.touchRightAnalogStick.show = prevShow;
-					g_Config.bRightAnalogCustom = prevCustom;
-					saved = false;
-				}
-				g_OSD.Show(OSDType::MESSAGE_INFO, g_zetaFreeCamOn ? ZT("Free cam on: right stick moves the camera") : ZT("Free cam off"));
+				g_Config.touchControlsLandscape.touchRightAnalogStick.show = false;
+				g_OSD.Show(OSDType::MESSAGE_INFO, g_zetaFreeCamOn ? ZL("Free cam: stik kiri menggerakkan kamera", "Free cam: left stick moves the camera") : "Free cam off");
 				RecreateViews();
 			});
 			button(std::string(ZT("Free cam speed")) + ": " + std::to_string((int)g_zetaCamSpeed))->OnClick.Add([this](EventParams &) {

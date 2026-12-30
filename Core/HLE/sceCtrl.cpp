@@ -155,8 +155,8 @@ static void ZetaFreeCamTick(u32 &buttons, u8 (*analog)[2]) {
 	if (!g_zetaFreeCamOn) {
 		return;
 	}
-	const float sx = (analog[1][CTRL_ANALOG_X] - 127.5f) / 127.5f;
-	const float sy = (analog[1][CTRL_ANALOG_Y] - 127.5f) / 127.5f;  // positif = stik ke bawah
+	const float sx = (analog[0][CTRL_ANALOG_X] - 127.5f) / 127.5f;
+	const float sy = (analog[0][CTRL_ANALOG_Y] - 127.5f) / 127.5f;  // positif = stik ke bawah
 	auto dead = [](float v) { return fabsf(v) < 0.2f ? 0.0f : v; };
 	ZetaCamAdd(0, dead(sx) * g_zetaCamSpeed / 60.0f);    // kanan = kamera ke kanan
 	ZetaCamAdd(1, -dead(sy) * g_zetaCamSpeed / 60.0f);   // atas = kamera naik

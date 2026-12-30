@@ -1029,6 +1029,8 @@ UI::ViewGroup *CreatePadLayout(const TouchControlConfig &config, float xres, flo
 class ZetaCamPad : public UI::View {
 public:
 	ZetaCamPad(UI::LayoutParams *lp) : UI::View(lp) {}
+	// Sentuhan yang dimulai di stik kiri tidak ikut menggeser kamera.
+	void SetStickArea(float x, float y, float r) { stickX_ = x; stickY_ = y; stickR_ = r; }
 	void GetContentDimensions(const UIContext &dc, float &w, float &h) const override { w = 0.0f; h = 0.0f; }
 	bool CanBeFocused() const override { return false; }
 	bool Touch(const TouchInput &input) override {
@@ -1041,6 +1043,9 @@ public:
 				exitId_ = input.id;
 				return true;
 			}
+			const float dx = input.x - stickX_, dy = input.y - stickY_;
+			if (dx * dx + dy * dy < stickR_ * stickR_)
+				return false;
 			for (auto &p : pointers_) {
 				if (!p.active) {
 					p = { true, input.id, input.x, input.y };
@@ -1055,6 +1060,8 @@ public:
 				exitId_ = -1;
 				if (fabsf(input.x - bounds_.centerX()) < 48.0f && input.y < bounds_.y + 44.0f) {
 					g_zetaFreeCamOn = false;
+					// Joystick kanan yang dinyalakan versi lama free cam ikut dimatikan.
+					g_Config.touchControlsLandscape.touchRightAnalogStick.show = false;
 					g_OSD.Show(OSDType::MESSAGE_INFO, "Free cam off");
 					System_PostUIMessage(UIMessage::RECREATE_VIEWS);
 				}
@@ -1102,6 +1109,7 @@ public:
 	}
 
 private:
+	float stickX_ = 0.0f, stickY_ = 0.0f, stickR_ = 0.0f;
 	struct Pointer {
 		bool active;
 		int id;
@@ -1124,12 +1132,6 @@ GamepadEmuView::GamepadEmuView(const TouchControlConfig &config, float xres, flo
 	: UI::AnchorLayout(layoutParams)
 {
 	if (!g_Config.bShowTouchControls) {
-		return;
-	}
-
-	if (g_zetaFreeCamOn) {
-		// Free cam: semua tombol disembunyikan agar tidak tertekan tanpa sengaja
-		Add(new ZetaCamPad(new UI::AnchorLayoutParams(UI::FILL_PARENT, UI::FILL_PARENT, 0.0f, 0.0f, 0.0f, 0.0f)));
 		return;
 	}
 
@@ -1158,6 +1160,14 @@ GamepadEmuView::GamepadEmuView(const TouchControlConfig &config, float xres, flo
 	const ImageID shoulderImage = g_Config.iTouchButtonStyle ? ImageID("I_SHOULDER_LINE") : ImageID("I_SHOULDER");
 	const ImageID stickImage = g_Config.iTouchButtonStyle ? ImageID("I_STICK_LINE") : ImageID("I_STICK");
 	const ImageID stickBg = g_Config.iTouchButtonStyle ? ImageID("I_STICK_BG_LINE") : ImageID("I_STICK_BG");
+
+	if (g_zetaFreeCamOn) {
+		// Free cam: tombol disembunyikan. Stik kiri (dan geser/cubit layar) menggerakkan kamera.
+		ZetaCamPad *pad = Add(new ZetaCamPad(new UI::AnchorLayoutParams(UI::FILL_PARENT, UI::FILL_PARENT, 0.0f, 0.0f, 0.0f, 0.0f)));
+		pad->SetStickArea(config.touchAnalogStick.x * xres, config.touchAnalogStick.y * yres, 110.0f * config.touchAnalogStick.scale);
+		Add(new PSPStick(stickBg, "Left analog stick", stickImage, ImageID("I_STICK"), 0, config.touchAnalogStick.scale, buttonLayoutParams(config.touchAnalogStick)));
+		return;
+	}
 
 	auto addPSPButton = [this, buttonLayoutParams](int buttonBit, const char *key, ImageID bgImg, ImageID bgDownImg, ImageID img, const ConfigTouchPos &touch, ButtonOffset off = { 0, 0 }) -> PSPButton * {
 		if (touch.show) {

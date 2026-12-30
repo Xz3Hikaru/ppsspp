@@ -10,6 +10,7 @@
 #include "Core/MemMap.h"
 #include "Core/System.h"
 #include "UI/ZetaPatch.h"
+#include "UI/ZetaStats.h"
 #include "UI/ZetaScreens.h"
 
 struct ZetaPatchJob {
@@ -41,6 +42,12 @@ public:
 			pick(&patch_, ZL("Pilih file patch", "Choose the patch file"));
 		});
 		page->Add(new Choice(ZL("3. Terapkan patch", "3. Apply patch")))->OnClick.Add([this](EventParams &) { Start(); });
+		page->Add(new TextView(ZL("Buat patch: pilih ISO asli (nomor 1) dan ISO yang sudah kamu ubah. Bagikan patch-nya saja, jangan ISO-nya. Pastikan kamu berhak membagikan isi ubahannya.",
+			"Make a patch: choose the original ISO (number 1) and your modified ISO. Share only the patch, never the ISO. Make sure you have the right to share what you changed.")));
+		page->Add(new Choice(std::string("4. ") + ZL("ISO ubahan: ", "Modified ISO: ") + (mod_.empty() ? "-" : Path(mod_).GetFilename())))->OnClick.Add([this, pick](EventParams &) {
+			pick(&mod_, ZL("Pilih ISO yang sudah diubah", "Choose the modified ISO"));
+		});
+		page->Add(new Choice(ZL("5. Buat patch PPF", "5. Create PPF patch")))->OnClick.Add([this](EventParams &) { Make(); });
 		status_ = page->Add(new TextView(Status()));
 		AddBack(page);
 	}
@@ -118,7 +125,44 @@ private:
 		}).detach();
 	}
 
-	std::string iso_, patch_;
+	void Make() {
+		if (g_zetaPatch.running)
+			return;
+		if (iso_.empty() || mod_.empty())
+			return Fail("Pilih ISO asli dan ISO ubahan dulu.", "Choose the original and the modified ISO first.");
+		FILE *orig = File::OpenCFile(Path(iso_), "rb");
+		FILE *mod = File::OpenCFile(Path(mod_), "rb");
+		std::string name = Path(mod_).GetFilename();
+		const size_t dot = name.rfind('.');
+		if (dot != std::string::npos)
+			name.resize(dot);
+		const Path dir = GetSysDirectory(DIRECTORY_PSP) / "ZetaPatched";
+		File::CreateFullPath(dir);
+		const Path result = dir / (name + " " + std::to_string((long long)time(nullptr)) + ".ppf");
+		FILE *out = orig && mod ? File::OpenCFile(result, "wb") : nullptr;
+		if (!out) {
+			if (orig) fclose(orig);
+			if (mod) fclose(mod);
+			return Fail("File tidak bisa dibuka atau dibuat.", "Could not open or create the file.");
+		}
+		const uint64_t origSize = File::GetFileSize(orig), modSize = File::GetFileSize(mod);
+		const std::string ok = std::string(ZL("Patch jadi: PSP/ZetaPatched/", "Patch created: PSP/ZetaPatched/")) + result.GetFilename();
+		const std::string bad = ZL("Gagal. ", "Failed. ");
+		g_zetaPatch.done = false;
+		g_zetaPatch.percent = 0;
+		g_zetaPatch.running = true;
+		std::thread([=]() {
+			const std::string error = zpatch::PpfCreate(orig, mod, out, origSize, modSize, g_zetaPatch.percent);
+			fclose(orig);
+			fclose(mod);
+			fclose(out);
+			g_zetaPatch.message = error.empty() ? ok : bad + error;
+			g_zetaPatch.done = true;
+			g_zetaPatch.running = false;
+		}).detach();
+	}
+
+	std::string iso_, patch_, mod_;
 	UI::TextView *status_ = nullptr;
 };
 
@@ -272,4 +316,59 @@ public:
 		}
 		AddBack(page);
 	}
+};
+
+class ZetaPluginScreen : public ZetaListScreen {
+public:
+	const char *tag() const override { return "ZetaPlugin"; }
+
+	void CreateViews() override {
+		using namespace UI;
+		LinearLayout *page = Page("Zeta Plugin");
+		std::vector<ZetaStat> all = ZetaLoadStats();
+		std::sort(all.begin(), all.end(), [](const ZetaStat &a, const ZetaStat &b) { return a.seconds > b.seconds; });
+		long long total = 0;
+		for (const auto &s : all)
+			total += s.seconds;
+		page->Add(new TextView(std::to_string(all.size()) + ZL(" game, total main ", " games, total play time ") + Time(total)));
+		page->Add(new PopupTextInputChoice(GetRequesterToken(), &note_, ZL("Catatan bug", "Bug note"), "", 300, screenManager()));
+		page->Add(new Choice(ZL("Simpan laporan bug", "Save bug report")))->OnClick.Add([this](EventParams &) { Report(); });
+		page->Add(new TextView(ZL("Laporan dan aturan ZetaBug ada di folder PSP/ZetaPlugins.", "Reports and ZetaBug rules are in the PSP/ZetaPlugins folder.")));
+		for (const auto &s : all) {
+			page->Add(new TextView((s.title.empty() ? s.id : s.title) + "\n" + Time(s.seconds) + ", " + std::to_string(s.opens) + ZL("x dibuka, ", " launches, ") +
+				std::to_string(s.crashes) + ZL("x tertutup mendadak", " unexpected closes")));
+		}
+		AddBack(page);
+	}
+
+	void dialogFinished(const Screen *dialog, DialogResult result) override { RecreateViews(); }
+
+private:
+	static std::string Time(long long s) {
+		return std::to_string(s / 3600) + ZL(" jam ", " h ") + std::to_string(s / 60 % 60) + ZL(" mnt", " min");
+	}
+
+	void Report() {
+		if (note_.empty()) {
+			g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Tulis catatannya dulu.", "Write the note first."));
+			return;
+		}
+		const Path file = ZetaPluginDir() / "laporan-bug.txt";
+		std::string text;
+		File::ReadBinaryFileToString(file, &text);
+		const time_t now = time(nullptr);
+		char stamp[32];
+		strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M", localtime(&now));
+		text += std::string("--- ") + stamp + " ---\nGame: " + g_paramSFO.GetDiscID() + " " + g_paramSFO.GetValueString("TITLE") +
+			"\nBackend: " + std::to_string(g_Config.iGPUBackend) + ", Resolusi: " + std::to_string(g_Config.iInternalResolution) +
+			"x, Frameskip: " + std::to_string(g_Config.iFrameSkip) + ", Rewind: " + std::to_string(g_Config.iRewindSnapshotInterval) +
+			", Suhu: " + std::to_string(g_Config.iZetaBatteryTemp / 10) + "C\nCatatan: " + note_ + "\n\n";
+		if (File::WriteStringToFile(true, text, file)) {
+			note_.clear();
+			g_OSD.Show(OSDType::MESSAGE_SUCCESS, ZL("Tersimpan di PSP/ZetaPlugins/laporan-bug.txt", "Saved to PSP/ZetaPlugins/laporan-bug.txt"));
+			RecreateViews();
+		}
+	}
+
+	std::string note_;
 };

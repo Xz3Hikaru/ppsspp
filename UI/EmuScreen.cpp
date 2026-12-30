@@ -488,6 +488,8 @@ void EmuScreen::bootComplete() {
 	if (g_Config.bZetaRewind && g_Config.iRewindSnapshotInterval == 10)
 		g_Config.iRewindSnapshotInterval = 30;
 	ZetaBackupSaves(g_paramSFO.GetDiscID());
+	ZetaSessionStart(g_paramSFO.GetDiscID(), g_paramSFO.GetValueString("TITLE"));
+	ZetaPluginDir();
 	g_zetaPauseRequest = false;
 
 	__DisplayListenFlip([](void *userdata) {
@@ -598,7 +600,14 @@ void EmuScreen::bootComplete() {
 	RecreateViews();
 }
 
+static double g_zetaPlayed = 0.0;  // ZetaPSP: detik main yang belum disimpan
+
 EmuScreen::~EmuScreen() {
+	if (PSP_IsInited()) {
+		ZetaAddStat(g_paramSFO.GetDiscID(), "", 0, (int)g_zetaPlayed, 0);
+	}
+	g_zetaPlayed = 0.0;
+	ZetaSessionEnd();
 	ZetaBootOk();
 	g_zetaPauseRequest = false;
 	g_controlMapper.RemoveListener(this);
@@ -913,7 +922,7 @@ void EmuScreen::ProcessVKey(VirtKey virtKey, bool down) {
 
 	switch (virtKey) {
 	case VIRTKEY_PAUSE:
-		if (down && ZetaOwnsTriggers() && ZetaL2Held())
+		if (down && ZetaOwnsTriggers() && (ZetaL2Held() || time_now_d() - g_zetaPad.l2At < 0.6))
 			break;
 		// Note: We don't check NetworkWarnUserIfOnlineAndCantSpeed, because we can keep
 		// running in the background of the menu.
@@ -1238,7 +1247,7 @@ void EmuScreen::ProcessVKey(VirtKey virtKey, bool down) {
 		}
 		break;
 	case VIRTKEY_FASTFORWARD:
-		if (down && ZetaOwnsTriggers() && ZetaR2Held())
+		if (down && ZetaOwnsTriggers() && (ZetaR2Held() || time_now_d() - g_zetaPad.r2At < 0.6))
 			break;
 		if (down && !NetworkWarnUserIfOnlineAndCantSpeed() && !bootPending_) {
 			/*
@@ -2444,6 +2453,18 @@ static void DrawZetaInputShow(UIContext &dc, const Bounds &bounds) {
 }
 
 void EmuScreen::renderUI() {
+	{
+		// Lama main dihitung dari frame yang tampil, disimpan tiap menit.
+		static double lastTick = 0.0;
+		const double now = time_now_d();
+		if (now - lastTick < 1.0)
+			g_zetaPlayed += now - lastTick;
+		lastTick = now;
+		if (g_zetaPlayed >= 60.0 && PSP_IsInited()) {
+			ZetaAddStat(g_paramSFO.GetDiscID(), "", 0, (int)g_zetaPlayed, 0);
+			g_zetaPlayed = 0.0;
+		}
+	}
 	const bool zetaOffline = !g_Config.bEnableWlan;
 	ZetaTimeControl(zetaOffline);
 	// Putar Balik lewat L3 gamepad atau tombol layar.

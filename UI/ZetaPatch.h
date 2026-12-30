@@ -179,4 +179,41 @@ inline std::string Ppf(FILE *src, FILE *patch, FILE *out, uint64_t srcSize, uint
 	return fflush(out) ? "Gagal menulis. Cek ruang penyimpanan." : "";
 }
 
+// Membuat patch PPF 3.0 dari ISO asli dan ISO hasil ubahan. Hasil tidak boleh lebih kecil dari asli.
+inline std::string PpfCreate(FILE *orig, FILE *mod, FILE *out, uint64_t origSize, uint64_t modSize, std::atomic<int> &percent) {
+	if (modSize < origSize) return "ISO ubahan lebih kecil dari aslinya. Format PPF tidak bisa memotong file.";
+	uint8_t head[60] = {};
+	memcpy(head, "PPF30", 5);
+	head[5] = 2;
+	memset(head + 6, ' ', 50);
+	memcpy(head + 6, "ZetaPSP patch", 13);
+	// Blok 1024 byte dipakai untuk menolak ISO yang salah.
+	uint8_t block[1024];
+	const bool check = origSize >= 0x9320 + sizeof(block) && ReadAt(orig, 0x9320, block, sizeof(block));
+	head[57] = check ? 1 : 0;
+	if (fwrite(head, 1, 60, out) != 60 || (check && fwrite(block, 1, 1024, out) != 1024)) return "Gagal menulis.";
+	File::Fseek(orig, 0, SEEK_SET);
+	File::Fseek(mod, 0, SEEK_SET);
+	std::vector<uint8_t> a(1 << 20), b(1 << 20);
+	for (uint64_t base = 0; base < modSize;) {
+		const size_t n = (size_t)std::min<uint64_t>(b.size(), modSize - base);
+		const size_t m = base < origSize ? (size_t)std::min<uint64_t>(n, origSize - base) : 0;
+		if (fread(b.data(), 1, n, mod) != n || (m && fread(a.data(), 1, m, orig) != m)) return "Gagal membaca ISO.";
+		for (size_t i = 0; i < n;) {
+			if (i < m && a[i] == b[i]) { i++; continue; }
+			size_t len = 1;
+			while (len < 255 && i + len < n && (i + len >= m || a[i + len] != b[i + len])) len++;
+			uint8_t rec[9];
+			const uint64_t at = base + i;
+			for (int k = 0; k < 8; k++) rec[k] = (uint8_t)(at >> (8 * k));
+			rec[8] = (uint8_t)len;
+			if (fwrite(rec, 1, 9, out) != 9 || fwrite(b.data() + i, 1, len, out) != len) return "Gagal menulis.";
+			i += len;
+		}
+		base += n;
+		percent = (int)(base * 100 / modSize);
+	}
+	return fflush(out) ? "Gagal menulis." : "";
+}
+
 }  // namespace zpatch

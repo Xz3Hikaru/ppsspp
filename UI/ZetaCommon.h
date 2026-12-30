@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 #include "Common/Input/InputState.h"
+#include "Common/TimeUtil.h"
 #include "Common/Input/KeyCodes.h"
 #include "Core/Config.h"
 
@@ -24,6 +25,7 @@ inline const char *ZL(const char *id, const char *en) {
 struct ZetaPadState {
 	bool l2Key = false, r2Key = false, l3 = false, r3 = false;
 	int lastKey = 0;
+	double l2At = -10.0, r2At = -10.0;  // terakhir kali aktif
 	bool l2Custom = false, r2Custom = false;
 	int learn = 0;  // 1 = sedang merekam L2, 2 = R2
 	float lt = 0.0f, rt = 0.0f, z = 0.0f, rz = 0.0f, rx = 0.0f, ry = 0.0f;
@@ -32,6 +34,11 @@ inline ZetaPadState g_zetaPad;
 
 static inline bool ZetaIsPad(InputDeviceID id) {
 	return (id >= DEVICE_ID_PAD_0 && id <= DEVICE_ID_PAD_9) || (id >= DEVICE_ID_XINPUT_0 && id < DEVICE_ID_XINPUT_0 + 4);
+}
+
+static inline void ZetaPadStamp() {
+	if (g_zetaPad.l2Key || g_zetaPad.l2Custom || g_zetaPad.lt > 0.1f) g_zetaPad.l2At = time_now_d();
+	if (g_zetaPad.r2Key || g_zetaPad.r2Custom || g_zetaPad.rt > 0.1f) g_zetaPad.r2At = time_now_d();
 }
 
 static inline void ZetaPadKey(const KeyInput &key) {
@@ -44,6 +51,7 @@ static inline void ZetaPadKey(const KeyInput &key) {
 		g_zetaPadSeen = true;
 		g_zetaPad.lastKey = (int)key.keyCode;
 	}
+	ZetaPadStamp();  // sebelum tombol dilepas
 	// Rekam tombol: tombol pad berikutnya yang ditekan menjadi L2 atau R2.
 	if (g_zetaPad.learn && down) {
 		(g_zetaPad.learn == 1 ? g_Config.iZetaL2Key : g_Config.iZetaR2Key) = (int)key.keyCode;
@@ -59,6 +67,7 @@ static inline void ZetaPadKey(const KeyInput &key) {
 	case NKCODE_BUTTON_THUMBL: g_zetaPad.l3 = down; break;
 	case NKCODE_BUTTON_THUMBR: g_zetaPad.r3 = down; break;
 	}
+	ZetaPadStamp();
 }
 
 static inline void ZetaPadAxis(const AxisInput *axes, size_t count) {
@@ -86,5 +95,6 @@ static inline void ZetaPadAxis(const AxisInput *axes, size_t count) {
 		case JOYSTICK_AXIS_RX: g_zetaPad.rx = v; break;
 		case JOYSTICK_AXIS_RY: g_zetaPad.ry = v; break;
 		}
+		ZetaPadStamp();
 	}
 }

@@ -10,6 +10,7 @@
 #include "Common/File/FileUtil.h"
 #include "Common/File/Path.h"
 #include "UI/ZetaCommon.h"
+#include "UI/ZetaStats.h"
 
 static inline std::string ZetaBugFile(const Path &path) {
 	FILE *f = File::OpenCFile(path, "rb");
@@ -51,6 +52,24 @@ static inline std::string ZetaBugExplain(const std::string &error, const Path &p
 	std::string low = error;
 	std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return (char)tolower(c); });
 	std::string why = ZetaBugFile(path);
+	// Aturan buatan pengguna di PSP/ZetaPlugins/zetabug.txt didahulukan.
+	if (why.empty()) {
+		std::string rules;
+		File::ReadBinaryFileToString(ZetaPluginDir() / "zetabug.txt", &rules);
+		for (size_t pos = 0; pos < rules.size() && why.empty();) {
+			size_t end = rules.find('\n', pos);
+			if (end == std::string::npos)
+				end = rules.size();
+			const size_t bar = rules.find('|', pos);
+			if (rules[pos] != '#' && bar < end && bar > pos) {
+				std::string word = rules.substr(pos, bar - pos);
+				std::transform(word.begin(), word.end(), word.begin(), [](unsigned char c) { return (char)tolower(c); });
+				if (low.find(word) != std::string::npos)
+					why = rules.substr(bar + 1, end - bar - 1);
+			}
+			pos = end + 1;
+		}
+	}
 	if (why.empty()) {
 		auto has = [&](const char *word) { return low.find(word) != std::string::npos; };
 		if (has("encrypt") || has("decrypt"))
