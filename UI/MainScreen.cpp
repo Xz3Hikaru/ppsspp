@@ -1006,6 +1006,29 @@ protected:
 					g_Config.bZetaPadInfo = !g_Config.bZetaPadInfo;
 					RecreateViews();
 				});
+				button(ZL("Pilih latar controller", "Choose controller background"))->OnClick.Add([this](EventParams &) {
+					const Path savePath = GetSysDirectory(DIRECTORY_SYSTEM) / "zeta_padbg.img";
+					System_BrowseForImage(GetRequesterToken(), ZL("Pilih latar controller", "Choose controller background"), savePath, [this, savePath](std::string_view value, int converted) {
+						if (converted != 1 && (value.empty() || !File::Copy(Path(value), savePath))) {
+							g_OSD.Show(OSDType::MESSAGE_ERROR, ZL("Gambar tidak bisa dimuat", "Could not load the image"));
+							return;
+						}
+						ZetaPadBgReload();
+						g_Config.bZetaPadBg = true;
+						g_OSD.Show(OSDType::MESSAGE_SUCCESS, ZL("Latar controller dipasang", "Controller background set"));
+						RecreateViews();
+					});
+				});
+				if (g_Config.bZetaPadBg) {
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgAlpha, 10, 100, 80, ZL("Ketebalan latar", "Background opacity"), 5, screenManager(), "%"));
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgZoom, 100, 300, 100, ZL("Perbesar latar", "Background zoom"), 10, screenManager(), "%"));
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgX, 0, 100, 50, ZL("Geser kiri-kanan", "Move left-right"), 5, screenManager(), "%"));
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgY, 0, 100, 50, ZL("Geser atas-bawah", "Move up-down"), 5, screenManager(), "%"));
+					button(ZL("Lepas latar controller", "Remove controller background"))->OnClick.Add([this](EventParams &) {
+						g_Config.bZetaPadBg = false;
+						RecreateViews();
+					});
+				}
 				page->Add(new PopupSliderChoice(&g_Config.iZetaPadSize, 50, 200, 100, ZL("Ukuran gamepad", "Gamepad size"), 10, screenManager(), "%"));
 			}
 			button("Multiplayer")->OnClick.Add([this](EventParams &) {

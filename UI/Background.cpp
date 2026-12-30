@@ -406,8 +406,8 @@ Draw::Texture *ZetaChannelLogo(UIContext &dc) {
 }
 
 // ZetaPSP: gambar Gamepad UI, per tampilan: diam, ditekan, stik.
-static Draw::Texture *zetaPadTex[9] = {};
-static bool zetaPadTried[9] = {};
+static Draw::Texture *zetaPadTex[10] = {};
+static bool zetaPadTried[10] = {};
 
 Draw::Texture *ZetaPadTexture(UIContext &dc, int index) {
 	static const char *const names[9] = { "zeta/skin1.png", "zeta/skin1d.png", "zeta/skin1k.png",
@@ -419,8 +419,28 @@ Draw::Texture *ZetaPadTexture(UIContext &dc, int index) {
 	return zetaPadTex[index];
 }
 
+// Latar controller dari gambar pengguna.
+Draw::Texture *ZetaPadBgTexture(UIContext &dc) {
+	if (!zetaPadTried[9]) {
+		zetaPadTried[9] = true;
+		const Path file = GetSysDirectory(DIRECTORY_SYSTEM) / "zeta_padbg.img";
+		if (File::Exists(file))
+			zetaPadTex[9] = CreateTextureFromFile(dc.GetDrawContext(), file.c_str(), ImageFileType::DETECT, true);
+	}
+	return zetaPadTex[9];
+}
+
+// Dipanggil setelah gambar baru dipilih.
+void ZetaPadBgReload() {
+	if (zetaPadTex[9]) {
+		zetaPadTex[9]->Release();
+		zetaPadTex[9] = nullptr;
+	}
+	zetaPadTried[9] = false;
+}
+
 void UIBackgroundShutdown() {
-	for (int i = 0; i < 9; i++) {
+	for (int i = 0; i < 10; i++) {
 		if (zetaPadTex[i]) {
 			zetaPadTex[i]->Release();
 			zetaPadTex[i] = nullptr;

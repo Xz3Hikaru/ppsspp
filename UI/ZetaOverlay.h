@@ -123,6 +123,30 @@ static inline void ZetaPadInfo(UIContext &dc, const Bounds &pad) {
 	dc.DrawText(dc.GetTheme().uiFontTiny, info, pad.centerX(), pad.y2() + 2.0f, 0xFFFFFFFF, ALIGN_HCENTER);
 }
 
+// Gambar latar di belakang controller: mengisi penuh, bisa diperbesar dan digeser.
+static inline bool ZetaPadBackground(UIContext &dc, const Bounds &pad) {
+	if (!g_Config.bZetaPadBg)
+		return false;
+	Draw::Texture *tex = ZetaPadBgTexture(dc);
+	if (!tex || tex->Width() <= 0 || tex->Height() <= 0)
+		return false;
+	const float margin = pad.w * 0.04f;
+	const Bounds box(pad.x - margin, pad.y - margin, pad.w + margin * 2, pad.h + margin * 2);
+	const float boxRatio = box.w / box.h, texRatio = (float)tex->Width() / tex->Height();
+	const float zoom = std::clamp(g_Config.iZetaPadBgZoom, 100, 300) / 100.0f;
+	const float du = (texRatio > boxRatio ? boxRatio / texRatio : 1.0f) / zoom;
+	const float dv = (texRatio > boxRatio ? 1.0f : texRatio / boxRatio) / zoom;
+	const float u = (1.0f - du) * std::clamp(g_Config.iZetaPadBgX, 0, 100) / 100.0f;
+	const float v = (1.0f - dv) * std::clamp(g_Config.iZetaPadBgY, 0, 100) / 100.0f;
+	const uint32_t color = ((uint32_t)(std::clamp(g_Config.iZetaPadBgAlpha, 10, 100) * 255 / 100) << 24) | 0xFFFFFF;
+	dc.Flush();
+	dc.GetDrawContext()->BindTexture(0, tex);
+	dc.Draw()->DrawTexRect(box.x, box.y, box.x2(), box.y2(), u, v, u + du, v + dv, color);
+	dc.Flush();
+	dc.RebindTexture();
+	return true;
+}
+
 // Tampilan bergambar (PS3, PS4, Xbox). Kanvas 600 x 450.
 static inline void DrawZetaPadSkin(UIContext &dc, const Bounds &bounds, int index) {
 	const ZetaSkin &k = zetaSkins[index];
@@ -131,6 +155,7 @@ static inline void DrawZetaPadSkin(UIContext &dc, const Bounds &bounds, int inde
 	const float x = bounds.x + (bounds.w - w) * std::clamp(g_Config.iZetaPadX, 0, 100) / 100.0f;
 	const float y = bounds.y + (bounds.h - h) * std::clamp(g_Config.iZetaPadY, 0, 100) / 100.0f;
 	g_zetaPadRect = Bounds(x, y, w, h);
+	ZetaPadBackground(dc, g_zetaPadRect);
 	// part: 0 diam, 1 ditekan, 2 stik
 	auto image = [&](int part, float ix, float iy, float iw, float ih, float u0, float v0, float u1, float v1) {
 		Draw::Texture *tex = ZetaPadTexture(dc, index * 3 + part);
@@ -185,7 +210,8 @@ static inline void DrawZetaPad(UIContext &dc, const Bounds &bounds) {
 	const float y = bounds.y + (bounds.h - h) * std::clamp(g_Config.iZetaPadY, 0, 100) / 100.0f;
 	g_zetaPadRect = Bounds(x, y, w, h);
 	const u32 down = __CtrlPeekButtons();
-	ZetaBox(dc, x, y, w, h, 0x90201820);
+	if (!ZetaPadBackground(dc, g_zetaPadRect))
+		ZetaBox(dc, x, y, w, h, 0x90201820);
 	auto key = [&](u32 bit, float kx, float ky, float kw, float kh) {
 		ZetaBox(dc, x + kx * s, y + (ky + 16) * s, kw * s, kh * s, (down & bit) ? 0xFFFFC850 : 0x80FFFFFF);
 	};
