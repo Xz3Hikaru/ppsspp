@@ -755,6 +755,12 @@ public:
 	bool bZetaPadTrig = true;
 	int iZetaPadStyle = 0;
 	bool bZetaPadBg = false;
+	int iZetaPadColor = 0;
+	int iZetaL2Key = 0;
+	int iZetaR2Key = 0;
+	int iZetaPadColorR = 80;
+	int iZetaPadColorG = 160;
+	int iZetaPadColorB = 255;
 	bool bZetaTime = false;
 	bool bZetaRewind = false;
 	int iZetaPadBgAlpha = 80;

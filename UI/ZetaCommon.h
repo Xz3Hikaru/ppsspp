@@ -24,6 +24,8 @@ inline const char *ZL(const char *id, const char *en) {
 struct ZetaPadState {
 	bool l2Key = false, r2Key = false, l3 = false, r3 = false;
 	int lastKey = 0;
+	bool l2Custom = false, r2Custom = false;
+	int learn = 0;  // 1 = sedang merekam L2, 2 = R2
 	float lt = 0.0f, rt = 0.0f, z = 0.0f, rz = 0.0f, rx = 0.0f, ry = 0.0f;
 };
 inline ZetaPadState g_zetaPad;
@@ -42,6 +44,15 @@ static inline void ZetaPadKey(const KeyInput &key) {
 		g_zetaPadSeen = true;
 		g_zetaPad.lastKey = (int)key.keyCode;
 	}
+	// Rekam tombol: tombol pad berikutnya yang ditekan menjadi L2 atau R2.
+	if (g_zetaPad.learn && down) {
+		(g_zetaPad.learn == 1 ? g_Config.iZetaL2Key : g_Config.iZetaR2Key) = (int)key.keyCode;
+		g_zetaPad.learn = 0;
+	}
+	if (g_Config.iZetaL2Key && (int)key.keyCode == g_Config.iZetaL2Key)
+		g_zetaPad.l2Custom = down;
+	if (g_Config.iZetaR2Key && (int)key.keyCode == g_Config.iZetaR2Key)
+		g_zetaPad.r2Custom = down;
 	switch ((int)key.keyCode) {
 	case NKCODE_BUTTON_L2: g_zetaPad.l2Key = down; break;
 	case NKCODE_BUTTON_R2: g_zetaPad.r2Key = down; break;
@@ -57,6 +68,16 @@ static inline void ZetaPadAxis(const AxisInput *axes, size_t count) {
 		const float v = axes[i].value;
 		if (std::fabs(v) > 0.5f)
 			g_zetaPadSeen = true;
+		// Sumbu disimpan sebagai angka negatif. Stik (X, Y, Z, RZ) tidak direkam supaya tidak salah tangkap.
+		const int id = (int)axes[i].axisId;
+		if (g_zetaPad.learn && v > 0.7f && id != JOYSTICK_AXIS_X && id != JOYSTICK_AXIS_Y && id != JOYSTICK_AXIS_Z && id != JOYSTICK_AXIS_RZ) {
+			(g_zetaPad.learn == 1 ? g_Config.iZetaL2Key : g_Config.iZetaR2Key) = -(id + 1);
+			g_zetaPad.learn = 0;
+		}
+		if (g_Config.iZetaL2Key == -(id + 1))
+			g_zetaPad.l2Custom = v > 0.3f;
+		if (g_Config.iZetaR2Key == -(id + 1))
+			g_zetaPad.r2Custom = v > 0.3f;
 		switch ((int)axes[i].axisId) {
 		case JOYSTICK_AXIS_LTRIGGER: case JOYSTICK_AXIS_BRAKE: g_zetaPad.lt = v; break;
 		case JOYSTICK_AXIS_RTRIGGER: case JOYSTICK_AXIS_GAS: g_zetaPad.rt = v; break;

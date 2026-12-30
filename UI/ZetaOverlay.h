@@ -22,6 +22,18 @@
 #include "UI/ZetaSkins.h"
 #include "UI/ZetaCommon.h"
 
+// L2/R2 gamepad dipakai ZetaPSP (tampilan atau waktu), jadi bawaan L2 = Pause dan R2 = percepat diabaikan.
+static inline bool ZetaL2Held() { return g_zetaPad.l2Custom || g_zetaPad.l2Key || g_zetaPad.lt > 0.15f; }
+static inline bool ZetaR2Held() { return g_zetaPad.r2Custom || g_zetaPad.r2Key || g_zetaPad.rt > 0.15f; }
+
+// Preset L2/R2 memakai dua slot tombol kustom terakhir; gamepad menjalankan isi slot yang sama.
+static inline bool ZetaPresetActive() {
+	return g_Config.touchControlsLandscape.touchCustom[TouchControlConfig::CUSTOM_BUTTON_COUNT - 2].show;
+}
+static inline bool ZetaOwnsTriggers() {
+	return g_Config.bZetaTime || ZetaPresetActive() || (g_Config.bZetaPadUI && g_Config.bZetaPadTrig);
+}
+
 static inline void ZetaBox(UIContext &dc, float x, float y, float w, float h, uint32_t color) {
 	dc.FillRect(UI::Drawable(color), Bounds(x, y, w, h));
 }
@@ -124,27 +136,58 @@ static inline void ZetaPadInfo(UIContext &dc, const Bounds &pad) {
 	dc.DrawText(dc.GetTheme().uiFontTiny, info, pad.centerX(), pad.y2() + 2.0f, 0xFFFFFFFF, ALIGN_HCENTER);
 }
 
-// Gambar latar di belakang controller: mengisi penuh, bisa diperbesar dan digeser.
-static inline bool ZetaPadBackground(UIContext &dc, const Bounds &pad) {
-	if (!g_Config.bZetaPadBg)
+// Warna atau gambar pilihan untuk badan controller.
+static inline uint32_t ZetaPadTint(uint32_t shade, uint32_t rgb, uint32_t alpha) {
+	const uint32_t r = (rgb & 255) * shade / 255, g = ((rgb >> 8) & 255) * shade / 255, b = ((rgb >> 16) & 255) * shade / 255;
+	return (alpha << 24) | (b << 16) | (g << 8) | r;
+}
+
+// spans kosong (gaya Kotak) = seluruh panel. false = pakai warna bawaan.
+static inline bool ZetaPadPaint(UIContext &dc, const Bounds &pad, const ZetaSpan *spans, int count, float scale) {
+	Draw::Texture *tex = g_Config.bZetaPadBg ? ZetaPadBgTexture(dc) : nullptr;
+	if (tex && (tex->Width() <= 0 || tex->Height() <= 0))
+		tex = nullptr;
+	static const uint32_t presets[6] = { 0xE05A28, 0x50B030, 0xE0408C, 0xF0F0F0, 0x303030, 0xA060FF };  // BGR
+	const int color = std::clamp(g_Config.iZetaPadColor, 0, 7);
+	if (!tex && color == 0)
 		return false;
-	Draw::Texture *tex = ZetaPadBgTexture(dc);
-	if (!tex || tex->Width() <= 0 || tex->Height() <= 0)
-		return false;
-	const float margin = pad.w * 0.04f;
-	const Bounds box(pad.x - margin, pad.y - margin, pad.w + margin * 2, pad.h + margin * 2);
-	const float boxRatio = box.w / box.h, texRatio = (float)tex->Width() / tex->Height();
-	const float zoom = std::clamp(g_Config.iZetaPadBgZoom, 100, 300) / 100.0f;
-	const float du = (texRatio > boxRatio ? boxRatio / texRatio : 1.0f) / zoom;
-	const float dv = (texRatio > boxRatio ? 1.0f : texRatio / boxRatio) / zoom;
-	const float u = (1.0f - du) * std::clamp(g_Config.iZetaPadBgX, 0, 100) / 100.0f;
-	const float v = (1.0f - dv) * std::clamp(g_Config.iZetaPadBgY, 0, 100) / 100.0f;
-	const uint32_t color = ((uint32_t)(std::clamp(g_Config.iZetaPadBgAlpha, 10, 100) * 255 / 100) << 24) | 0xFFFFFF;
+	const uint32_t rgb = tex ? 0xFFFFFF : color == 7 ?
+		(uint32_t)((g_Config.iZetaPadColorB & 255) << 16 | (g_Config.iZetaPadColorG & 255) << 8 | (g_Config.iZetaPadColorR & 255)) : presets[color - 1];
+	const uint32_t alpha = tex ? std::clamp(g_Config.iZetaPadBgAlpha, 10, 100) * 255 / 100 : 255;
+	float u0 = 0.0f, v0 = 0.0f, du = 1.0f, dv = 1.0f;
+	if (tex) {
+		const float boxRatio = pad.w / pad.h, texRatio = (float)tex->Width() / tex->Height();
+		const float zoom = std::clamp(g_Config.iZetaPadBgZoom, 100, 300) / 100.0f;
+		du = (texRatio > boxRatio ? boxRatio / texRatio : 1.0f) / zoom;
+		dv = (texRatio > boxRatio ? 1.0f : texRatio / boxRatio) / zoom;
+		u0 = (1.0f - du) * std::clamp(g_Config.iZetaPadBgX, 0, 100) / 100.0f;
+		v0 = (1.0f - dv) * std::clamp(g_Config.iZetaPadBgY, 0, 100) / 100.0f;
+		dc.Flush();
+		dc.GetDrawContext()->BindTexture(0, tex);
+	}
+	auto piece = [&](float x, float y, float w, float h, uint32_t shade) {
+		const uint32_t c = ZetaPadTint(shade, rgb, alpha);
+		if (tex) {
+			dc.Draw()->DrawTexRect(x, y, x + w, y + h, u0 + du * (x - pad.x) / pad.w, v0 + dv * (y - pad.y) / pad.h,
+				u0 + du * (x + w - pad.x) / pad.w, v0 + dv * (y + h - pad.y) / pad.h, c);
+		} else {
+			dc.FillRect(UI::Drawable(c), Bounds(x, y, w, h));
+		}
+	};
+	if (!spans) {
+		piece(pad.x, pad.y, pad.w, pad.h, 255);
+	} else {
+		const int top = g_Config.bZetaPadTrig ? 0 : (g_Config.iZetaPadStyle >= 1 && g_Config.iZetaPadStyle <= 3 ? zetaSkins[g_Config.iZetaPadStyle - 1].cut : 0);
+		for (int i = 0; i < count; i++) {
+			const ZetaSpan &p = spans[i];
+			if (p.y < top)
+				continue;
+			piece(pad.x + p.x * scale, pad.y + p.y * scale, p.w * scale, 2 * scale, p.shade);
+		}
+	}
 	dc.Flush();
-	dc.GetDrawContext()->BindTexture(0, tex);
-	dc.Draw()->DrawTexRect(box.x, box.y, box.x2(), box.y2(), u, v, u + du, v + dv, color);
-	dc.Flush();
-	dc.RebindTexture();
+	if (tex)
+		dc.RebindTexture();
 	return true;
 }
 
@@ -156,7 +199,6 @@ static inline void DrawZetaPadSkin(UIContext &dc, const Bounds &bounds, int inde
 	const float x = bounds.x + (bounds.w - w) * std::clamp(g_Config.iZetaPadX, 0, 100) / 100.0f;
 	const float y = bounds.y + (bounds.h - h) * std::clamp(g_Config.iZetaPadY, 0, 100) / 100.0f;
 	g_zetaPadRect = Bounds(x, y, w, h);
-	ZetaPadBackground(dc, g_zetaPadRect);
 	// part: 0 diam, 1 ditekan, 2 stik
 	auto image = [&](int part, float ix, float iy, float iw, float ih, float u0, float v0, float u1, float v1) {
 		Draw::Texture *tex = ZetaPadTexture(dc, index * 3 + part);
@@ -171,6 +213,7 @@ static inline void DrawZetaPadSkin(UIContext &dc, const Bounds &bounds, int inde
 	// L2/R2 dimatikan: bagian atas gambar tidak digambar.
 	const float top = g_Config.bZetaPadTrig ? 0.0f : (float)k.cut;
 	image(0, 0, top, 600, 450 - top, 0.0f, top / 450.0f, 1.0f, 1.0f);
+	ZetaPadPaint(dc, g_zetaPadRect, zetaBody[index], zetaBodyCount[index], s);
 	const u32 down = __CtrlPeekButtons();
 	auto press = [&](int i, bool pressed) {
 		const ZetaSkinRect &r = k.key[i];
@@ -182,8 +225,8 @@ static inline void DrawZetaPadSkin(UIContext &dc, const Bounds &bounds, int inde
 	for (int i = 0; i < 12; i++)
 		press(i, (down & bits[i]) != 0);
 	if (g_Config.bZetaPadTrig) {
-		press(12, g_zetaPad.l2Key || g_zetaPad.lt > 0.3f);
-		press(13, g_zetaPad.r2Key || g_zetaPad.rt > 0.3f);
+		press(12, ZetaL2Held());
+		press(13, ZetaR2Held());
 	}
 	float ax = 0.0f, ay = 0.0f;
 	__CtrlPeekAnalog(0, &ax, &ay);
@@ -211,13 +254,13 @@ static inline void DrawZetaPad(UIContext &dc, const Bounds &bounds) {
 	const float y = bounds.y + (bounds.h - h) * std::clamp(g_Config.iZetaPadY, 0, 100) / 100.0f;
 	g_zetaPadRect = Bounds(x, y, w, h);
 	const u32 down = __CtrlPeekButtons();
-	if (!ZetaPadBackground(dc, g_zetaPadRect))
+	if (!ZetaPadPaint(dc, g_zetaPadRect, nullptr, 0, 1.0f))
 		ZetaBox(dc, x, y, w, h, 0x90201820);
 	auto key = [&](u32 bit, float kx, float ky, float kw, float kh) {
 		ZetaBox(dc, x + kx * s, y + (ky + 16) * s, kw * s, kh * s, (down & bit) ? 0xFFFFC850 : 0x80FFFFFF);
 	};
 	if (g_Config.bZetaPadTrig) {
-		const bool l2 = g_zetaPad.l2Key || g_zetaPad.lt > 0.3f, r2 = g_zetaPad.r2Key || g_zetaPad.rt > 0.3f;
+		const bool l2 = ZetaL2Held(), r2 = ZetaR2Held();
 		ZetaBox(dc, x + 14 * s, y + 4 * s, 60 * s, 14 * s, l2 ? 0xFFFFC850 : 0x80FFFFFF);
 		ZetaBox(dc, x + 186 * s, y + 4 * s, 60 * s, 14 * s, r2 ? 0xFFFFC850 : 0x80FFFFFF);
 	}
@@ -259,13 +302,6 @@ static inline bool ZetaPadTouch(const TouchInput &touch, const Bounds &bounds) {
 	if (touch.flags & TouchInputFlags::UP)
 		finger = -1;
 	return true;
-}
-
-// L2/R2 gamepad dipakai ZetaPSP (tampilan atau waktu), jadi bawaan L2 = Pause dan R2 = percepat diabaikan.
-static inline bool ZetaL2Held() { return g_zetaPad.l2Key || g_zetaPad.lt > 0.15f; }
-static inline bool ZetaR2Held() { return g_zetaPad.r2Key || g_zetaPad.rt > 0.15f; }
-static inline bool ZetaOwnsTriggers() {
-	return g_Config.bZetaTime || (g_Config.bZetaPadUI && g_Config.bZetaPadTrig);
 }
 
 // Kendali Waktu: tahan L2 = gerak lambat (50%), tahan R2 = percepat. Khusus offline.

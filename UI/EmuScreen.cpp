@@ -1673,6 +1673,25 @@ ViewLayoutMode EmuScreen::LayoutMode() const {
 }
 
 void EmuScreen::update() {
+	// ZetaPSP: L2/R2 gamepad menjalankan preset L2/R2. Kendali Waktu didahulukan kalau menyala.
+	{
+		static bool was[2] = {};
+		static uint64_t sent[2] = {};
+		const bool held[2] = { ZetaL2Held(), ZetaR2Held() };
+		for (int side = 0; side < 2; side++) {
+			if (held[side] == was[side])
+				continue;
+			was[side] = held[side];
+			if (held[side])
+				sent[side] = !g_Config.bZetaTime && ZetaPresetActive() ? g_Config.CustomButton[TouchControlConfig::CUSTOM_BUTTON_COUNT - 2 + side].key : 0;
+			for (int i = 0; i < (int)ARRAY_SIZE(CustomKeyData::g_customKeyList); i++) {
+				if (sent[side] & (1ULL << i))
+					g_controlMapper.PSPKey(DEVICE_ID_TOUCH, CustomKeyData::g_customKeyList[i].c, held[side] ? KeyInputFlags::DOWN : KeyInputFlags::UP);
+			}
+			if (!held[side])
+				sent[side] = 0;
+		}
+	}
 	// ZetaPSP Bot 60 / Zeta Bot: turun bertahap saat berat, naik lagi saat lancar. Render diringankan dulu, frame dilewati belakangan.
 	if (g_Config.bZetaBot && PSP_IsInited() && coreState == CORE_RUNNING_CPU) {
 		static const int ladder[4] = { 0, 4, 5, 2 };

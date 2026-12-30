@@ -36,6 +36,7 @@
 #include "Common/UI/Context.h"
 #include "UI/ZetaSaveBackup.h"
 #include "UI/ZetaScreens.h"
+#include "UI/ZetaTools.h"
 #include "Core/Core.h"
 #include "Common/UI/PopupScreens.h"
 #include "Common/UI/View.h"
@@ -694,6 +695,7 @@ protected:
 			const bool on = section_ == i;
 			side->Add(new ZetaText(names[i], 200.0f, 48.0f, on ? ZetaAccent() : 0, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
 				section_ = i;
+				zetaGroup_ = 0;
 				RecreateViews();
 			});
 		}
@@ -768,6 +770,10 @@ protected:
 				RecreateViews();
 			});
 		} else if (section_ == 1) {
+			// ZetaPSP: setiap zmark memulai kelompok; hanya kelompok yang dipilih yang ditampilkan.
+			std::vector<std::pair<int, int>> marks;
+			auto zmark = [&marks, page](int group) { marks.emplace_back((int)page->GetNumSubviews(), group); };
+			zmark(1);
 			auto button = [page](std::string_view text) {
 				return page->Add(new ZetaText(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
 			};
@@ -788,6 +794,7 @@ protected:
 					g_OSD.Show(OSDType::MESSAGE_INFO, ZT("Loading state..."));
 				});
 				std::string_view modes[4] = { ZT("60Fps Patch: Off"), ZT("60Fps Patch: Standard phone"), ZT("60Fps Patch: Low-end phone"), ZT("60Fps Patch: High-end phone") };
+				zmark(2);
 				button(modes[std::clamp(g_Config.iZetaFps60Mode, 0, 3)])->OnClick.Add([this](EventParams &) {
 					g_Config.iZetaFps60Mode = (g_Config.iZetaFps60Mode + 1) % 4;
 					System_PostUIMessage(UIMessage::GPU_RENDER_RESIZED);
@@ -827,6 +834,7 @@ protected:
 					g_OSD.Show(OSDType::MESSAGE_INFO, active ? ZT("60 FPS cheat off") : ZT("60 FPS cheat on"));
 				});
 				const bool slow = PSP_CoreParameter().fpsLimit == FPSLimit::CUSTOM1;
+				zmark(1);
 				button(slow ? ZT("Slow motion: ON") : ZT("Slow motion: OFF"))->OnClick.Add([this](EventParams &) {
 					if (PSP_CoreParameter().fpsLimit == FPSLimit::CUSTOM1) {
 						PSP_CoreParameter().fpsLimit = FPSLimit::NORMAL;
@@ -836,6 +844,7 @@ protected:
 					}
 					RecreateViews();
 				});
+				zmark(2);
 				button(g_Config.bZetaBot ? ZT("Zeta Bot: ON") : ZT("Zeta Bot: OFF"))->OnClick.Add([this](EventParams &) {
 					g_Config.bZetaBot = !g_Config.bZetaBot;
 					// Mulai dari setelan normal, dan kembalikan saat bot dimatikan
@@ -884,6 +893,7 @@ protected:
 					System_PostUIMessage(UIMessage::GPU_CONFIG_CHANGED);
 					RecreateViews();
 				});
+				zmark(1);
 				button(ZT("Restore save backup"))->OnClick.Add([discID](EventParams &) {
 					static double armed = 0.0;
 					if (time_now_d() - armed > 5.0) {
@@ -902,6 +912,7 @@ protected:
 					g_Config.bZetaAutoSave = !g_Config.bZetaAutoSave;
 					RecreateViews();
 				});
+				zmark(2);
 				button(g_Config.bZetaBotMsg ? ZT("Zeta Bot messages: ON") : ZT("Zeta Bot messages: OFF"))->OnClick.Add([this](EventParams &) {
 					g_Config.bZetaBotMsg = !g_Config.bZetaBotMsg;
 					RecreateViews();
@@ -917,6 +928,7 @@ protected:
 					const int comboState = __ZetaComboState(&comboFrames);
 					const std::string comboInfo = std::string(comboState == 1 ? ZT("Combo: recording") : comboState == 2 ? ZT("Combo: playing") : ZT("Combo: idle")) +
 						"  (" + std::to_string(comboFrames / 60) + " s)";
+					zmark(1);
 					page->Add(new TextView(comboInfo));
 				}
 				button(std::string(ZT("Combo: Record")) + " " + std::to_string(comboSec_) + " s")->OnClick.Add([this](EventParams &) {
@@ -935,12 +947,14 @@ protected:
 					comboSec_ = comboSec_ >= 20 ? 3 : (comboSec_ == 3 ? 5 : (comboSec_ == 5 ? 10 : 20));
 					RecreateViews();
 				});
+				zmark(5);
 				button("Cheat")->OnClick.Add([this](EventParams &) {
 					g_Config.bEnableCheats = true;
 					screenManager()->push(new CwCheatScreen(gamePath_));
 				});
 			}
 #if PPSSPP_PLATFORM(ANDROID)
+			zmark(4);
 			button(g_Config.bZetaHD ? ZT("ZetaHD: ON") : ZT("ZetaHD: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaHD = !g_Config.bZetaHD;
 				RecreateViews();
@@ -952,6 +966,7 @@ protected:
 				});
 			}
 #endif
+			zmark(2);
 			const char *monitor = !g_Config.bZetaMonitor ? ZL("Monitor performa: MATI", "Performance monitor: OFF") :
 				g_Config.bZetaMonitorFull ? ZL("Monitor performa: LENGKAP", "Performance monitor: FULL") : ZL("Monitor performa: RINGKAS", "Performance monitor: SHORT");
 			button(monitor)->OnClick.Add([this](EventParams &) {
@@ -965,6 +980,7 @@ protected:
 				}
 				RecreateViews();
 			});
+			zmark(1);
 			if (!gamePath_.empty() && !g_Config.bEnableWlan) {
 				button(ZL("Screenshot (tekan lalu kembali ke game)", "Screenshot (tap, then return to game)"))->OnClick.Add([](EventParams &) {
 					g_zetaShotFrames = 3;
@@ -983,6 +999,7 @@ protected:
 				g_zetaSleepAt = g_zetaSleepMinutes ? time_now_d() + g_zetaSleepMinutes * 60.0 : 0.0;
 				RecreateViews();
 			});
+			zmark(3);
 			button(g_Config.bZetaPadUI ? "Gamepad UI: ON" : "Gamepad UI: OFF")->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaPadUI = !g_Config.bZetaPadUI;
 				RecreateViews();
@@ -1006,31 +1023,53 @@ protected:
 					g_Config.bZetaPadInfo = !g_Config.bZetaPadInfo;
 					RecreateViews();
 				});
-				button(ZL("Pilih latar controller", "Choose controller background"))->OnClick.Add([this](EventParams &) {
+				for (int side = 1; side <= 2; side++) {
+					const int code = side == 1 ? g_Config.iZetaL2Key : g_Config.iZetaR2Key;
+					const std::string label = std::string(ZL("Rekam tombol ", "Learn button ")) + (side == 1 ? "L2" : "R2") +
+						(g_zetaPad.learn == side ? ZL(": tekan di stik...", ": press it on the pad...") : code ? " (OK)" : "");
+					button(label)->OnClick.Add([this, side](EventParams &) {
+						g_zetaPad.learn = side;
+						g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Tekan tombolnya di stik sekarang.", "Press that button on the pad now."), 4.0f);
+						RecreateViews();
+					});
+				}
+				const char *colorNames[8] = { ZL("Warna badan: Bawaan", "Body color: Default"), ZL("Warna badan: Biru", "Body color: Blue"), ZL("Warna badan: Hijau", "Body color: Green"),
+					ZL("Warna badan: Ungu", "Body color: Purple"), ZL("Warna badan: Putih", "Body color: White"), ZL("Warna badan: Hitam", "Body color: Black"), ZL("Warna badan: Pink", "Body color: Pink"), ZL("Warna badan: Buatan sendiri", "Body color: Custom") };
+				button(colorNames[std::clamp(g_Config.iZetaPadColor, 0, 7)])->OnClick.Add([this](EventParams &) {
+					g_Config.iZetaPadColor = (g_Config.iZetaPadColor + 1) % 8;
+					RecreateViews();
+				});
+				if (g_Config.iZetaPadColor == 7) {
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadColorR, 0, 255, 80, ZT("Red"), 5, screenManager()));
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadColorG, 0, 255, 160, ZT("Green"), 5, screenManager()));
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadColorB, 0, 255, 255, ZT("Blue"), 5, screenManager()));
+				}
+				button(ZL("Gambar untuk badan controller", "Image for the controller body"))->OnClick.Add([this](EventParams &) {
 					const Path savePath = GetSysDirectory(DIRECTORY_SYSTEM) / "zeta_padbg.img";
-					System_BrowseForImage(GetRequesterToken(), ZL("Pilih latar controller", "Choose controller background"), savePath, [this, savePath](std::string_view value, int converted) {
+					System_BrowseForImage(GetRequesterToken(), ZL("Gambar untuk badan controller", "Image for the controller body"), savePath, [this, savePath](std::string_view value, int converted) {
 						if (converted != 1 && (value.empty() || !File::Copy(Path(value), savePath))) {
 							g_OSD.Show(OSDType::MESSAGE_ERROR, ZL("Gambar tidak bisa dimuat", "Could not load the image"));
 							return;
 						}
 						ZetaPadBgReload();
 						g_Config.bZetaPadBg = true;
-						g_OSD.Show(OSDType::MESSAGE_SUCCESS, ZL("Latar controller dipasang", "Controller background set"));
+						g_OSD.Show(OSDType::MESSAGE_SUCCESS, ZL("Gambar dipasang di badan", "Image applied to the body"));
 						RecreateViews();
 					});
 				});
 				if (g_Config.bZetaPadBg) {
-					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgAlpha, 10, 100, 80, ZL("Ketebalan latar", "Background opacity"), 5, screenManager(), "%"));
-					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgZoom, 100, 300, 100, ZL("Perbesar latar", "Background zoom"), 10, screenManager(), "%"));
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgAlpha, 10, 100, 80, ZL("Ketebalan gambar", "Image opacity"), 5, screenManager(), "%"));
+					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgZoom, 100, 300, 100, ZL("Perbesar gambar", "Image zoom"), 10, screenManager(), "%"));
 					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgX, 0, 100, 50, ZL("Geser kiri-kanan", "Move left-right"), 5, screenManager(), "%"));
 					page->Add(new PopupSliderChoice(&g_Config.iZetaPadBgY, 0, 100, 50, ZL("Geser atas-bawah", "Move up-down"), 5, screenManager(), "%"));
-					button(ZL("Lepas latar controller", "Remove controller background"))->OnClick.Add([this](EventParams &) {
+					button(ZL("Lepas gambar", "Remove image"))->OnClick.Add([this](EventParams &) {
 						g_Config.bZetaPadBg = false;
 						RecreateViews();
 					});
 				}
 				page->Add(new PopupSliderChoice(&g_Config.iZetaPadSize, 50, 200, 100, ZL("Ukuran gamepad", "Gamepad size"), 10, screenManager(), "%"));
 			}
+			zmark(4);
 			button("Multiplayer")->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new ZetaMultiScreen());
 			});
@@ -1038,6 +1077,7 @@ protected:
 			button("Video Player")->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new ZetaVideoScreen());
 			});
+			zmark(1);
 			button(g_Config.bZetaTime ? ZL("Kendali Waktu (L2 lambat, R2 cepat): ON", "Time Control (L2 slow, R2 fast): ON") : ZL("Kendali Waktu (L2 lambat, R2 cepat): OFF", "Time Control (L2 slow, R2 fast): OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaTime = !g_Config.bZetaTime;
 				RecreateViews();
@@ -1048,10 +1088,12 @@ protected:
 				g_Config.iRewindSnapshotInterval = g_Config.bZetaRewind ? 10 : 0;
 				RecreateViews();
 			});
+			zmark(3);
 			button(g_Config.bZetaInputShow ? ZT("Input Show: ON") : ZT("Input Show: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaInputShow = !g_Config.bZetaInputShow;
 				RecreateViews();
 			});
+			zmark(2);
 			const bool fpsOn = (g_Config.iShowStatusFlags & (int)ShowStatusFlags::FPS_COUNTER) != 0;
 			button(fpsOn ? ZT("Show FPS: ON") : ZT("Show FPS: OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.iShowStatusFlags ^= (int)ShowStatusFlags::FPS_COUNTER;
@@ -1068,12 +1110,54 @@ protected:
 				g_OSD.Show(OSDType::MESSAGE_INFO, ZT("Fully applies after restarting the game"));
 				RecreateViews();
 			});
+			zmark(3);
 			button(ZT("Control mapping"))->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new ControlMappingScreen(gamePath_));
 			});
+			zmark(2);
 			button(ZT("Graphics and shaders"))->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new GameSettingsScreen(gamePath_));
 			});
+			zmark(5);
+			button("Auto-Patcher ISO")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ZetaPatchScreen());
+			});
+			if (!gamePath_.empty() && !g_Config.bEnableWlan) {
+				button("Zeta Scanner")->OnClick.Add([this](EventParams &) {
+					screenManager()->push(new ZetaScanScreen());
+				});
+			}
+			button("Project 60 FPS")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new Zeta60Screen());
+			});
+			// Susun tampilan: daftar kategori, atau isi satu kategori.
+			const char *groups[5] = { ZL("Bermain (save, jeda, waktu, kombo)", "Playing (saves, pause, time, combos)"), ZL("Performa dan layar", "Performance and screen"),
+				ZL("Gamepad dan tombol", "Gamepad and buttons"), ZL("Media dan online", "Media and online"), ZL("Modding (patcher, scanner, cheat)", "Modding (patcher, scanner, cheats)") };
+			const int total = (int)page->GetNumSubviews();
+			int shown = 0;
+			for (size_t m = 0; m < marks.size(); m++) {
+				const int end = m + 1 < marks.size() ? marks[m + 1].first : total;
+				for (int i = marks[m].first; i < end; i++) {
+					const bool on = marks[m].second == zetaGroup_;
+					page->GetViewByIndex(i)->SetVisibility(on ? V_VISIBLE : V_GONE);
+					shown += on;
+				}
+			}
+			if (zetaGroup_ == 0) {
+				for (int g = 1; g <= 5; g++) {
+					button(groups[g - 1])->OnClick.Add([this, g](EventParams &) {
+						zetaGroup_ = g;
+						RecreateViews();
+					});
+				}
+			} else {
+				if (shown == 0)
+					page->Add(new TextView(ZL("Buka menu ini saat sedang bermain.", "Open this menu while playing.")));
+				button(ZL("< Semua kategori", "< All categories"))->OnClick.Add([this](EventParams &) {
+					zetaGroup_ = 0;
+					RecreateViews();
+				});
+			}
 		} else if (section_ == 4) {
 			// Pilihan Button style: tulis file ke PSP/SYSTEM/buttons.svg, aplikasi membacanya saat dibuka
 			size_t listSize = 0;
@@ -1205,6 +1289,7 @@ protected:
 
 private:
 	int section_ = 0;
+	int zetaGroup_ = 0;
 	static inline int preset_ = 0;
 	static inline int comboSec_ = 5;
 	static inline float step_ = 1.0f;  // tetap saat keluar-masuk menu
