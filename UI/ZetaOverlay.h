@@ -55,6 +55,12 @@ static inline void DrawZetaMonitor(UIContext &dc, const Bounds &bounds) {
 	static uint32_t level = 0;
 	static bool wasFull = false;
 	const double now = time_now_d();
+	static double hitchMs = 0.0, hitchAt = 0.0;
+	// Jeda panjang saat bermain dicatat. Lebih dari 3 detik dianggap dari menu, bukan macet.
+	if (last > 0.0 && now - last > 0.15 && now - last < 3.0) {
+		hitchMs = (now - last) * 1000.0;
+		hitchAt = now;
+	}
 	if (last > 0.0 && now - last < 0.5) {
 		sum += now - last;
 		worst = std::max(worst, now - last);
@@ -69,8 +75,14 @@ static inline void DrawZetaMonitor(UIContext &dc, const Bounds &bounds) {
 		const double avg = sum * 1000.0 / frames;
 		const float temp = g_Config.iZetaBatteryTemp / 10.0f;
 		const int batt = g_Config.iZetaBatteryLevel;
-		const int used = ZetaProcKB("/proc/self/status", "VmRSS:") / 1024;
-		const int freeMB = ZetaProcKB("/proc/meminfo", "MemAvailable:") / 1024;
+		// Membaca /proc cukup tiap 5 detik.
+		static int used = 0, freeMB = 0;
+		static double ramAt = 0.0;
+		if (now - ramAt >= 5.0) {
+			ramAt = now;
+			used = ZetaProcKB("/proc/self/status", "VmRSS:") / 1024;
+			freeMB = ZetaProcKB("/proc/meminfo", "MemAvailable:") / 1024;
+		}
 		const bool slow = speed < 90, hot = temp >= 43.0f, warm = temp >= 39.0f;
 		const bool lowRam = freeMB > 0 && freeMB < 300, choppy = worst * 1000.0 > 60.0;
 		level = (hot || speed < 70) ? 2 : (slow || warm || lowRam || choppy) ? 1 : 0;
@@ -94,6 +106,13 @@ static inline void DrawZetaMonitor(UIContext &dc, const Bounds &bounds) {
 		snprintf(buf, sizeof(buf), "RAM %s %d MB, %s %d MB: %s", ZL("aplikasi", "app"), used, ZL("sisa HP", "phone free"), freeMB,
 			lowRam ? ZL("menipis", "running low") : ZL("cukup", "enough"));
 		lines.push_back(buf);
+		snprintf(buf, sizeof(buf), "Frameskip: %s  |  %s: %s", g_Config.iFrameSkip > 0 ? (g_Config.bAutoFrameSkip ? "AUTO" : "ON") : "OFF",
+			ZL("Putar Balik", "Rewind"), g_Config.iRewindSnapshotInterval > 0 ? "ON" : "OFF");
+		lines.push_back(buf);
+		if (hitchAt > 0.0 && now - hitchAt < 120.0) {
+			snprintf(buf, sizeof(buf), "%s: %.0f ms, %.0f s %s", ZL("Macet terakhir", "Last freeze"), hitchMs, now - hitchAt, ZL("lalu", "ago"));
+			lines.push_back(buf);
+		}
 		lines.push_back(std::string("Tips: ") + (hot ? ZL("jeda main dan lepas charger.", "pause and unplug the charger.") :
 			slow ? ZL("nyalakan Anti Lag di XYZ.", "turn on Anti Lag in XYZ.") :
 			lowRam ? ZL("tutup aplikasi lain.", "close other apps.") : ZL("semua aman.", "all good.")));
@@ -113,7 +132,7 @@ static inline void DrawZetaMonitor(UIContext &dc, const Bounds &bounds) {
 		dc.Flush();
 		return;
 	}
-	const float w = 440.0f, row = 24.0f, x = bounds.centerX() - w * 0.5f, y = bounds.y + 6.0f;
+	const float w = 440.0f, row = 24.0f, x = bounds.centerX() - w * 0.5f, y = bounds.y + bounds.h * 0.17f;
 	ZetaBox(dc, x, y, w, row * lines.size() + 12.0f, 0xB0181010);
 	ZetaBox(dc, x, y, 5.0f, row * lines.size() + 12.0f, color);
 	dc.Flush();

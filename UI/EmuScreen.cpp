@@ -485,6 +485,8 @@ void EmuScreen::ShowLoadingView() {
 
 // Only call this on successful boot.
 void EmuScreen::bootComplete() {
+	if (g_Config.bZetaRewind && g_Config.iRewindSnapshotInterval == 10)
+		g_Config.iRewindSnapshotInterval = 30;
 	ZetaBackupSaves(g_paramSFO.GetDiscID());
 	g_zetaPauseRequest = false;
 

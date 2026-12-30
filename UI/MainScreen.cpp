@@ -1085,7 +1085,7 @@ protected:
 			button(g_Config.bZetaRewind ? ZL("Putar Balik (L3): ON", "Rewind (L3): ON") : ZL("Putar Balik (L3): OFF", "Rewind (L3): OFF"))->OnClick.Add([this](EventParams &) {
 				g_Config.bZetaRewind = !g_Config.bZetaRewind;
 				// PPSSPP menyimpan titik balik tiap sekian detik; 0 = mati.
-				g_Config.iRewindSnapshotInterval = g_Config.bZetaRewind ? 10 : 0;
+				g_Config.iRewindSnapshotInterval = g_Config.bZetaRewind ? 30 : 0;
 				RecreateViews();
 			});
 			zmark(3);
