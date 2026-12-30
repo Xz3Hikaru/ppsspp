@@ -145,6 +145,7 @@
 #include "UI/DevScreens.h"
 #include "UI/DiscordIntegration.h"
 #include "UI/EmuScreen.h"
+#include "UI/ZetaCommon.h"
 #include "UI/FirmwareScreen.h"
 #include "UI/DriverManagerScreen.h"
 #include "UI/GameInfoCache.h"
@@ -1786,6 +1787,7 @@ KeyModifier NativeGetKeyModifiers() {
 }
 
 bool NativeKey(const KeyInput &key) {
+	ZetaPadKey(key);
 	double now = time_now_d();
 
 	System_Notify(SystemNotification::ACTIVITY);
@@ -1996,6 +1998,7 @@ bool NativeKey(const KeyInput &key) {
 }
 
 void NativeAxis(const AxisInput *axes, size_t count) {
+	ZetaPadAxis(axes, count);
 	// VR actions
 	if (IsVREnabled() && !UpdateVRAxis(axes, count)) {
 		return;

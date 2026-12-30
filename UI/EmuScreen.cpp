@@ -1328,9 +1328,6 @@ InputMode EmuScreen::PassInputToMapper() const {
 }
 
 bool EmuScreen::key(const KeyInput &key) {
-	if ((key.deviceId >= DEVICE_ID_PAD_0 && key.deviceId <= DEVICE_ID_PAD_9) || (key.deviceId >= DEVICE_ID_XINPUT_0 && key.deviceId < DEVICE_ID_XINPUT_0 + 4)) {
-		g_zetaPadSeen = true;
-	}
 	// Any key skips the PSP's intro.
 	if (gameBoot_ && gameBoot_->IsPlaying()) {
 		if (key.flags & KeyInputFlags::DOWN) {

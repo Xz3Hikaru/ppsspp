@@ -17,6 +17,8 @@
 #include "Core/Core.h"
 #include "Core/HLE/sceCtrl.h"
 #include "Core/HW/Display.h"
+#include "UI/Background.h"
+#include "UI/ZetaSkins.h"
 #include "UI/ZetaCommon.h"
 
 static inline void ZetaBox(UIContext &dc, float x, float y, float w, float h, uint32_t color) {
@@ -110,25 +112,104 @@ static inline void DrawZetaMonitor(UIContext &dc, const Bounds &bounds) {
 // Gamepad UI: digambar sendiri. Ukuran dasar 260 x 120.
 inline Bounds g_zetaPadRect;
 
+// Data mentah dari stik, untuk dilaporkan kalau ada yang salah.
+static inline void ZetaPadInfo(UIContext &dc, const Bounds &pad) {
+	if (!g_Config.bZetaPadInfo)
+		return;
+	char info[160];
+	snprintf(info, sizeof(info), "key %d  LT %.1f RT %.1f  Z %.1f RZ %.1f  RX %.1f RY %.1f", g_zetaPad.lastKey,
+		g_zetaPad.lt, g_zetaPad.rt, g_zetaPad.z, g_zetaPad.rz, g_zetaPad.rx, g_zetaPad.ry);
+	dc.Flush();
+	dc.DrawText(dc.GetTheme().uiFontTiny, info, pad.centerX(), pad.y2() + 2.0f, 0xFFFFFFFF, ALIGN_HCENTER);
+}
+
+// Tampilan bergambar (PS3, PS4, Xbox). Kanvas 600 x 450.
+static inline void DrawZetaPadSkin(UIContext &dc, const Bounds &bounds, int index) {
+	const ZetaSkin &k = zetaSkins[index];
+	const float s = std::clamp(g_Config.iZetaPadSize, 50, 200) / 100.0f * 0.45f;
+	const float w = 600.0f * s, h = 450.0f * s;
+	const float x = bounds.x + (bounds.w - w) * std::clamp(g_Config.iZetaPadX, 0, 100) / 100.0f;
+	const float y = bounds.y + (bounds.h - h) * std::clamp(g_Config.iZetaPadY, 0, 100) / 100.0f;
+	g_zetaPadRect = Bounds(x, y, w, h);
+	// part: 0 diam, 1 ditekan, 2 stik
+	auto image = [&](int part, float ix, float iy, float iw, float ih, float u0, float v0, float u1, float v1) {
+		Draw::Texture *tex = ZetaPadTexture(dc, index * 3 + part);
+		if (!tex)
+			return;
+		dc.Flush();
+		dc.GetDrawContext()->BindTexture(0, tex);
+		dc.Draw()->DrawTexRect(x + ix * s, y + iy * s, x + (ix + iw) * s, y + (iy + ih) * s, u0, v0, u1, v1, 0xFFFFFFFF);
+		dc.Flush();
+		dc.RebindTexture();
+	};
+	// L2/R2 dimatikan: bagian atas gambar tidak digambar.
+	const float top = g_Config.bZetaPadTrig ? 0.0f : (float)k.cut;
+	image(0, 0, top, 600, 450 - top, 0.0f, top / 450.0f, 1.0f, 1.0f);
+	const u32 down = __CtrlPeekButtons();
+	auto press = [&](int i, bool pressed) {
+		const ZetaSkinRect &r = k.key[i];
+		if (pressed)
+			image(1, r.x, r.y, r.w, r.h, r.x / 600.0f, r.y / 450.0f, (r.x + r.w) / 600.0f, (r.y + r.h) / 450.0f);
+	};
+	static const u32 bits[12] = { CTRL_UP, CTRL_DOWN, CTRL_LEFT, CTRL_RIGHT, CTRL_TRIANGLE, CTRL_CROSS, CTRL_SQUARE, CTRL_CIRCLE,
+		CTRL_LTRIGGER, CTRL_RTRIGGER, CTRL_SELECT, CTRL_START };
+	for (int i = 0; i < 12; i++)
+		press(i, (down & bits[i]) != 0);
+	if (g_Config.bZetaPadTrig) {
+		press(12, g_zetaPad.l2Key || g_zetaPad.lt > 0.3f);
+		press(13, g_zetaPad.r2Key || g_zetaPad.rt > 0.3f);
+	}
+	float ax = 0.0f, ay = 0.0f;
+	__CtrlPeekAnalog(0, &ax, &ay);
+	const bool useZ = std::fabs(g_zetaPad.z) + std::fabs(g_zetaPad.rz) >= std::fabs(g_zetaPad.rx) + std::fabs(g_zetaPad.ry);
+	const float rx = useZ ? g_zetaPad.z : g_zetaPad.rx, ry = useZ ? g_zetaPad.rz : g_zetaPad.ry;
+	auto stick = [&](float cx, float cy, float sx, float sy, bool pressed) {
+		const float size = k.knob, move = size * 0.18f;
+		image(2, cx - size * 0.5f + sx * move, cy - size * 0.5f + sy * move, size, size, pressed ? 0.5f : 0.0f, 0.0f, pressed ? 1.0f : 0.5f, 1.0f);
+	};
+	stick(k.lsx, k.lsy, ax, -ay, g_zetaPad.l3);
+	stick(k.rsx, k.rsy, rx, ry, g_zetaPad.r3);
+	dc.Flush();
+}
+
 static inline void DrawZetaPad(UIContext &dc, const Bounds &bounds) {
+	const int style = std::clamp(g_Config.iZetaPadStyle, 0, 3);
+	if (style > 0) {
+		DrawZetaPadSkin(dc, bounds, style - 1);
+		ZetaPadInfo(dc, g_zetaPadRect);
+		return;
+	}
 	const float s = std::clamp(g_Config.iZetaPadSize, 50, 200) / 100.0f;
-	const float w = 260.0f * s, h = 120.0f * s;
+	const float w = 260.0f * s, h = 136.0f * s;
 	const float x = bounds.x + (bounds.w - w) * std::clamp(g_Config.iZetaPadX, 0, 100) / 100.0f;
 	const float y = bounds.y + (bounds.h - h) * std::clamp(g_Config.iZetaPadY, 0, 100) / 100.0f;
 	g_zetaPadRect = Bounds(x, y, w, h);
 	const u32 down = __CtrlPeekButtons();
 	ZetaBox(dc, x, y, w, h, 0x90201820);
 	auto key = [&](u32 bit, float kx, float ky, float kw, float kh) {
-		ZetaBox(dc, x + kx * s, y + ky * s, kw * s, kh * s, (down & bit) ? 0xFFFFC850 : 0x80FFFFFF);
+		ZetaBox(dc, x + kx * s, y + (ky + 16) * s, kw * s, kh * s, (down & bit) ? 0xFFFFC850 : 0x80FFFFFF);
 	};
+	if (g_Config.bZetaPadTrig) {
+		const bool l2 = g_zetaPad.l2Key || g_zetaPad.lt > 0.3f, r2 = g_zetaPad.r2Key || g_zetaPad.rt > 0.3f;
+		ZetaBox(dc, x + 14 * s, y + 4 * s, 60 * s, 14 * s, l2 ? 0xFFFFC850 : 0x80FFFFFF);
+		ZetaBox(dc, x + 186 * s, y + 4 * s, 60 * s, 14 * s, r2 ? 0xFFFFC850 : 0x80FFFFFF);
+	}
 	key(CTRL_LTRIGGER, 14, 6, 60, 14); key(CTRL_RTRIGGER, 186, 6, 60, 14);
 	key(CTRL_UP, 36, 28, 18, 18); key(CTRL_DOWN, 36, 64, 18, 18); key(CTRL_LEFT, 18, 46, 18, 18); key(CTRL_RIGHT, 54, 46, 18, 18);
 	key(CTRL_TRIANGLE, 206, 28, 18, 18); key(CTRL_CROSS, 206, 64, 18, 18); key(CTRL_SQUARE, 188, 46, 18, 18); key(CTRL_CIRCLE, 224, 46, 18, 18);
 	key(CTRL_SELECT, 100, 40, 24, 12); key(CTRL_START, 136, 40, 24, 12);
 	float ax = 0.0f, ay = 0.0f;
 	__CtrlPeekAnalog(0, &ax, &ay);
-	ZetaBox(dc, x + 108 * s, y + 66 * s, 44 * s, 44 * s, 0x60000000);
-	ZetaBox(dc, x + (123 + ax * 15) * s, y + (81 - ay * 15) * s, 14 * s, 14 * s, 0xFFFFFFFF);
+	// Stik kanan: Z/RZ (umum di Android), kalau diam pakai RX/RY.
+	const bool useZ = std::fabs(g_zetaPad.z) + std::fabs(g_zetaPad.rz) >= std::fabs(g_zetaPad.rx) + std::fabs(g_zetaPad.ry);
+	const float rx = useZ ? g_zetaPad.z : g_zetaPad.rx, ry = useZ ? g_zetaPad.rz : g_zetaPad.ry;
+	auto stick = [&](float left, float sx, float sy, bool pressed) {
+		ZetaBox(dc, x + left * s, y + 86 * s, 44 * s, 44 * s, pressed ? 0xC0FFC850 : 0x60000000);
+		ZetaBox(dc, x + (left + 15 + sx * 15) * s, y + (101 + sy * 15) * s, 14 * s, 14 * s, 0xFFFFFFFF);
+	};
+	stick(78, ax, -ay, g_zetaPad.l3);
+	stick(138, rx, ry, g_zetaPad.r3);
+	ZetaPadInfo(dc, g_zetaPadRect);
 	dc.Flush();
 }
 

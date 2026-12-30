@@ -752,6 +752,9 @@ public:
 	int iZetaPadX = 50;
 	int iZetaPadY = 80;
 	int iZetaPadSize = 100;
+	bool bZetaPadTrig = true;
+	int iZetaPadStyle = 0;
+	bool bZetaPadInfo = false;
 	std::string sZetaHostIP;
 	int iZetaLagRes = 0;
 	int iZetaLagSkip = 0;

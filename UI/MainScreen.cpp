@@ -993,6 +993,19 @@ protected:
 					g_Config.bZetaPadLock = !g_Config.bZetaPadLock;
 					RecreateViews();
 				});
+				const char *styles[4] = { ZL("Gaya: Kotak", "Style: Boxes"), "Style: PS3", "Style: PS4", "Style: Xbox" };
+				button(styles[std::clamp(g_Config.iZetaPadStyle, 0, 3)])->OnClick.Add([this](EventParams &) {
+					g_Config.iZetaPadStyle = (g_Config.iZetaPadStyle + 1) % 4;
+					RecreateViews();
+				});
+				button(g_Config.bZetaPadTrig ? "L2 / R2: ON" : "L2 / R2: OFF")->OnClick.Add([this](EventParams &) {
+					g_Config.bZetaPadTrig = !g_Config.bZetaPadTrig;
+					RecreateViews();
+				});
+				button(g_Config.bZetaPadInfo ? ZL("Info stik: ON", "Pad info: ON") : ZL("Info stik: OFF", "Pad info: OFF"))->OnClick.Add([this](EventParams &) {
+					g_Config.bZetaPadInfo = !g_Config.bZetaPadInfo;
+					RecreateViews();
+				});
 				page->Add(new PopupSliderChoice(&g_Config.iZetaPadSize, 50, 200, 100, ZL("Ukuran gamepad", "Gamepad size"), 10, screenManager(), "%"));
 			}
 			button("Multiplayer")->OnClick.Add([this](EventParams &) {

@@ -405,7 +405,28 @@ Draw::Texture *ZetaChannelLogo(UIContext &dc) {
 	return zetaLogo;
 }
 
+// ZetaPSP: gambar Gamepad UI, per tampilan: diam, ditekan, stik.
+static Draw::Texture *zetaPadTex[9] = {};
+static bool zetaPadTried[9] = {};
+
+Draw::Texture *ZetaPadTexture(UIContext &dc, int index) {
+	static const char *const names[9] = { "zeta/skin1.png", "zeta/skin1d.png", "zeta/skin1k.png",
+		"zeta/skin2.png", "zeta/skin2d.png", "zeta/skin2k.png", "zeta/skin3.png", "zeta/skin3d.png", "zeta/skin3k.png" };
+	if (!zetaPadTried[index]) {
+		zetaPadTried[index] = true;
+		zetaPadTex[index] = CreateTextureFromFile(dc.GetDrawContext(), names[index], ImageFileType::PNG, true);
+	}
+	return zetaPadTex[index];
+}
+
 void UIBackgroundShutdown() {
+	for (int i = 0; i < 9; i++) {
+		if (zetaPadTex[i]) {
+			zetaPadTex[i]->Release();
+			zetaPadTex[i] = nullptr;
+		}
+		zetaPadTried[i] = false;
+	}
 	if (zetaLogo) {
 		zetaLogo->Release();
 		zetaLogo = nullptr;
