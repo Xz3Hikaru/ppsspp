@@ -17,6 +17,7 @@
 #include "Core/Core.h"
 #include "Core/HLE/sceCtrl.h"
 #include "Core/HW/Display.h"
+#include "Core/ZetaGameText.h"
 #include "Core/System.h"
 #include "UI/Background.h"
 #include "UI/ZetaSkins.h"
@@ -347,6 +348,29 @@ static inline void DrawZetaRewindButton(UIContext &dc, const Bounds &bounds) {
 	dc.FillRect(UI::Drawable(0x90402818), g_zetaRewindRect);
 	dc.Flush();
 	dc.DrawTextRect(dc.GetTheme().uiFont, "<< L3", g_zetaRewindRect, 0xFFFFFFFF, ALIGN_CENTER);
+	dc.Flush();
+}
+
+// Pembaca Teks: kalimat dari game di bagian bawah, dengan tombol Terjemahkan.
+inline Bounds g_zetaTranslateRect;
+
+static inline void DrawZetaReader(UIContext &dc, const Bounds &bounds) {
+	const std::deque<std::string> lines = g_zetaGameText.Lines();
+	g_zetaTranslateRect = Bounds();
+	if (lines.empty())
+		return;
+	const float w = std::min(560.0f, bounds.w - 40.0f), h = 30.0f * lines.size() + 14.0f;
+	const float x = bounds.centerX() - w * 0.5f, y = bounds.y2() - h - 8.0f;
+	ZetaBox(dc, x, y, w, h, 0xD038230C);
+	g_zetaTranslateRect = Bounds(x + w - 150.0f, y - 42.0f, 150.0f, 38.0f);
+	dc.FillRect(UI::Drawable(0xF0F4C638), g_zetaTranslateRect);
+	dc.Flush();
+	dc.PushScissor(Bounds(x, y, w, h));
+	for (size_t i = 0; i < lines.size(); i++)
+		dc.DrawText(dc.GetTheme().uiFontSmall, lines[i], x + 10.0f, y + 8.0f + 30.0f * i, 0xFFFFFFFF, ALIGN_LEFT);
+	dc.Flush();
+	dc.PopScissor();
+	dc.DrawTextRect(dc.GetTheme().uiFontSmall, ZL("Terjemahkan", "Translate"), g_zetaTranslateRect, 0xFF1F1203, ALIGN_CENTER);
 	dc.Flush();
 }
 

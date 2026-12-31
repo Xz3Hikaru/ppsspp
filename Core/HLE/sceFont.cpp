@@ -1,3 +1,4 @@
+#include "Core/ZetaGameText.h"
 #include "Common/TimeUtil.h"
 
 #include <cmath>
@@ -1605,6 +1606,7 @@ static int sceFontGetCharGlyphImage(u32 fontHandle, u32 charCode, u32 glyphImage
 
 	auto glyph = PSPPointer<const GlyphImage>::Create(glyphImagePtr);
 	font->DrawCharacter(glyph, -1, -1, -1, -1, charCode, FONT_PGF_CHARGLYPH);
+	g_zetaGameText.Add(charCode);
 	return hleLogDebug(Log::sceFont, 0);
 }
 
@@ -1620,6 +1622,7 @@ static int sceFontGetCharGlyphImage_Clip(u32 fontHandle, u32 charCode, u32 glyph
 
 	auto glyph = PSPPointer<const GlyphImage>::Create(glyphImagePtr);
 	font->DrawCharacter(glyph, clipXPos, clipYPos, clipWidth, clipHeight, charCode, FONT_PGF_CHARGLYPH);
+	g_zetaGameText.Add(charCode);
 	return hleLogDebug(Log::sceFont, 0);
 }
 

@@ -232,6 +232,7 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 		});
 	}
 
+	check(&g_Config.bZetaReader, "Pembaca Teks game (untuk terjemahan)", "Game text reader (for translation)");
 	check(&g_Config.bZetaInputShow, "Input Show", "Input Show");
 
 	page->Header("Gameplay");

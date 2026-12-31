@@ -2049,6 +2049,17 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	public boolean processCommand(String command, String params) {
 		SurfaceView surfView = mSurfaceView;
 		if (command.equals("launchBrowser")) {
+			if (params.startsWith("zetatext://")) {
+				// ZetaPSP: kirim teks game ke aplikasi penerjemah pilihan pengguna.
+				Intent send = new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+						.putExtra(Intent.EXTRA_PROCESS_TEXT, Uri.decode(params.substring(11)));
+				try {
+					startActivity(Intent.createChooser(send, "Translate"));
+				} catch (Exception e) {
+					Log.e(TAG, "No translator app: " + e);
+				}
+				return true;
+			}
 			if (params.startsWith("zetavideo://")) {
 				startActivity(new Intent(this, ZetaVideoActivity.class).putExtra("path", Uri.decode(params.substring(12))));
 				return true;

@@ -31,6 +31,7 @@ using namespace std::placeholders;
 #include "Common/UI/UI.h"
 #include "Core/ELF/ParamSFO.h"
 #include "UI/ZetaSaveBackup.h"
+#include "Common/Net/URL.h"
 #include "UI/ZetaOverlay.h"
 #include "UI/ZetaBug.h"
 #include "Common/UI/Context.h"
@@ -485,6 +486,7 @@ void EmuScreen::ShowLoadingView() {
 
 // Only call this on successful boot.
 void EmuScreen::bootComplete() {
+	g_zetaGameText.Clear();
 	if (g_Config.bZetaRewind && g_Config.iRewindSnapshotInterval == 10)
 		g_Config.iRewindSnapshotInterval = 30;
 	ZetaBackupSaves(g_paramSFO.GetDiscID());
@@ -1372,6 +1374,14 @@ bool EmuScreen::touch(const TouchInput &touch) {
 	System_Notify(SystemNotification::ACTIVITY);
 
 	// ZetaPSP: tombol jeda dan geser Gamepad UI
+	if (g_Config.bZetaReader && (touch.flags & TouchInputFlags::DOWN) && g_zetaTranslateRect.Contains(touch.x, touch.y)) {
+		std::string all;
+		for (const auto &line : g_zetaGameText.Lines())
+			all += line + "\n";
+		const std::string url = "zetatext://" + UriEncode(all);
+		System_LaunchUrl(LaunchUrlType::BROWSER_URL, url.c_str());
+		return true;
+	}
 	if (g_Config.bZetaRewind && !g_Config.bEnableWlan && (touch.flags & TouchInputFlags::DOWN) && g_zetaRewindRect.Contains(touch.x, touch.y)) {
 		OnVKey(VIRTKEY_REWIND, true);
 		return true;
@@ -2395,7 +2405,7 @@ bool EmuScreen::hasVisibleUI() {
 	// Regular but uncommon UI.
 	if (saveStatePreview_->GetVisibility() != UI::V_GONE || loadingSpinner_->GetVisibility() == UI::V_VISIBLE || saveStateSpinner_->GetVisibility() == UI::V_VISIBLE)
 		return true;
-	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_Config.bZetaRewind || g_zetaPauseRequest)
+	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_Config.bZetaReader || g_Config.bZetaRewind || g_zetaPauseRequest)
 		return true;
 	DisplayLayoutConfig &config = g_Config.GetDisplayLayoutConfig(GetDeviceOrientation());
 	if (config.bEnableCardboardVR || g_Config.bEnableNetworkChat)
@@ -2518,6 +2528,9 @@ void EmuScreen::renderUI() {
 		}
 		if (g_Config.bZetaRewind && !g_Config.bEnableWlan) {
 			DrawZetaRewindButton(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
+		}
+		if (g_Config.bZetaReader) {
+			DrawZetaReader(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}
 		if (g_Config.bZetaInputShow) {
 			DrawZetaInputShow(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
