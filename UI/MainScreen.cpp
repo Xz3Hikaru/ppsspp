@@ -1003,7 +1003,7 @@ protected:
 				});
 			}
 #endif
-			zmark(6);
+			zmark(2);
 			const char *monitor = !g_Config.bZetaMonitor ? ZL("Monitor performa: MATI", "Performance monitor: OFF") :
 				g_Config.bZetaMonitorFull ? ZL("Monitor performa: LENGKAP", "Performance monitor: FULL") : ZL("Monitor performa: RINGKAS", "Performance monitor: SHORT");
 			button(monitor)->OnClick.Add([this](EventParams &) {
@@ -1161,9 +1161,18 @@ protected:
 					screenManager()->push(new ZetaScanScreen());
 				});
 			}
+			button("Project 60 FPS")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new Zeta60Screen());
+			});
+			button("Auto-Patcher ISO")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ZetaPatchScreen());
+			});
+			button("Zeta Plugin")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ZetaPluginScreen());
+			});
 			// Susun tampilan: daftar kategori, atau isi satu kategori.
 			const char *groups[5] = { ZL("Bermain (save, jeda, waktu, kombo)", "Playing (saves, pause, time, combos)"), ZL("Performa dan layar", "Performance and screen"),
-				ZL("Gamepad dan tombol", "Gamepad and buttons"), ZL("Media dan online", "Media and online"), ZL("Modding (scanner, cheat)", "Modding (scanner, cheats)") };
+				ZL("Gamepad dan tombol", "Gamepad and buttons"), ZL("Media dan online", "Media and online"), ZL("Modding (patcher, scanner, cheat)", "Modding (patcher, scanner, cheats)") };
 			const int total = (int)page->GetNumSubviews();
 			int shown = 0;
 			for (size_t m = 0; m < marks.size(); m++) {
@@ -1175,7 +1184,7 @@ protected:
 				}
 			}
 			if (zetaGroup_ == 0) {
-				for (int g : { 1, 2, 5 }) {
+				for (int g = 1; g <= 5; g++) {
 					button(groups[g - 1])->OnClick.Add([this, g](EventParams &) {
 						zetaGroup_ = g;
 						RecreateViews();

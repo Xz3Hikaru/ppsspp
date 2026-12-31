@@ -249,6 +249,7 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 
 	if (part == 3) {
 	page->Header("ZetaPSP");
+	button("Video Player", "Video Player", [](SettingsPageHost *h) { h->PageScreenManager()->push(new ZetaVideoScreen()); });
 #if PPSSPP_PLATFORM(ANDROID)
 	button("ZetaHD", "ZetaHD", [](SettingsPageHost *) {
 		const std::string url = "zetahd://open?lang=" + g_Config.sLanguageIni;
