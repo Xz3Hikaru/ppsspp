@@ -39,6 +39,7 @@
 #include "UI/BackgroundAudio.h"
 #include "UI/FirmwareSounds.h"
 #include "UI/SettingsPage.h"
+#include "UI/ZetaScreens.h"
 
 #if PPSSPP_PLATFORM(ANDROID)
 #include "android/jni/AndroidAudio.h"
@@ -124,6 +125,16 @@ void BuildAudioSettings(SettingsPage *page) {
 				zetaHost->RecreatePageViews();
 					System_Notify(SystemNotification::ZETA_BGM_UPDATE);
 				});
+			});
+			return c;
+		});
+	}
+	{
+		SettingsPageHost *videoHost = page->Host();
+		page->Custom("Video Player", [videoHost](UI::ViewGroup *parent) {
+			UI::Choice *c = parent->Add(new UI::Choice("Video Player (PSP/Video)"));
+			c->OnClick.Add([videoHost](UI::EventParams &) {
+				videoHost->PageScreenManager()->push(new ZetaVideoScreen());
 			});
 			return c;
 		});

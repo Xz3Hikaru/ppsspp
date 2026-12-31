@@ -596,6 +596,12 @@ private:
 };
 
 // Tab teks di bar atas, dan tombol pil
+static uint32_t ZetaRGB(float offset) {
+	const float h = fmodf((float)time_now_d() * 0.18f + offset, 1.0f) * 6.2831853f;
+	auto part = [h](float shift) { return (uint32_t)(145.0f + 110.0f * sinf(h + shift)); };
+	return 0xFF000000 | (part(4.19f) << 16) | (part(2.09f) << 8) | part(0.0f);
+}
+
 class ZetaText : public UI::Clickable {
 public:
 	void ClickInternal() override {
@@ -604,12 +610,15 @@ public:
 	}
 	ZetaText(std::string_view text, float w, float h, uint32_t fill, uint32_t color, bool underline = false)
 		: UI::Clickable(new UI::LinearLayoutParams(w, h)), text_(text), fill_(fill), color_(color), underline_(underline) {}
-	void Draw(UIContext &dc) override {
+	virtual void DrawBack(UIContext &dc) {
 		if (HasFocus()) {
 			ZetaRound(dc, bounds_, bounds_.h * 0.5f, 0x60FFFFFF);
 		} else if (fill_) {
 			ZetaRound(dc, bounds_, bounds_.h * 0.5f, fill_);
 		}
+	}
+	void Draw(UIContext &dc) override {
+		DrawBack(dc);
 		auto font = dc.GetTheme().uiFont;
 		float tw = 0.0f, th = 0.0f;
 		dc.MeasureText(font, 1.0f, 1.0f, text_, &tw, &th);
@@ -626,11 +635,31 @@ public:
 		}
 	}
 
-private:
+protected:
 	std::string text_;
 	uint32_t fill_;
 	uint32_t color_;
 	bool underline_;
+};
+
+// Tombol XYZ: kartu biru laut bertepi, tepinya berwarna-warni kalau RGB menyala.
+class ZetaCard : public ZetaText {
+public:
+	using ZetaText::ZetaText;
+	void DrawBack(UIContext &dc) override {
+		if (!fill_ && !HasFocus())
+			return;
+		const float round = std::min(14.0f, bounds_.h * 0.5f);
+		const bool plain = fill_ == 0x40FFFFFF || !fill_;
+		const uint32_t fill = fill_ == 0xFFFFFFFF ? 0xFFF4C638 : fill_;
+		uint32_t edge = plain ? 0xFF63431B : fill;
+		if (g_Config.bZetaRGB)
+			edge = ZetaRGB(bounds_.y * 0.002f + bounds_.x * 0.0007f);
+		if (HasFocus())
+			edge = 0xFFFFFFFF;
+		ZetaRound(dc, bounds_, round, edge);
+		ZetaRound(dc, bounds_.Expand(-2.0f), round - 2.0f, plain ? 0xF038230C : fill);
+	}
 };
 
 // ZetaPSP XYZ MENU
@@ -682,6 +711,14 @@ class ZetaXyzScreen : public UIBaseDialogScreen {
 public:
 	ZetaXyzScreen(const Path &gamePath) : UIBaseDialogScreen(gamePath) {}
 	const char *tag() const override { return "ZetaXyz"; }
+	void DrawBackground(UIContext &dc) override {
+		UIBaseDialogScreen::DrawBackground(dc);
+		dc.Flush();
+		dc.FillRect(UI::Drawable(0xD8211406), dc.GetBounds());
+		const Bounds b = dc.GetBounds();
+		dc.FillRect(UI::Drawable(g_Config.bZetaRGB ? ZetaRGB(0.0f) : 0xFFF4C638), Bounds(b.x, b.y, b.w, 3.0f));
+		dc.Flush();
+	}
 
 protected:
 	void CreateViews() override {
@@ -689,17 +726,17 @@ protected:
 		root_ = new LinearLayout(ORIENT_HORIZONTAL);
 		LinearLayout *side = root_->Add(new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(220.0f, FILL_PARENT, Margins(16))));
 		side->SetSpacing(8.0f);
-		side->Add(new TextView("XYZ MENU"))->SetBig(true);
+		side->Add(new TextView("XYZ"))->SetBig(true);
 		std::string_view names[5] = { ZT("Theme"), ZT("Tools"), ZT("Coming soon"), ZT("Controls"), ZT("Button style") };
 		for (int i = 0; i < 5; i++) {
 			const bool on = section_ == i;
-			side->Add(new ZetaText(names[i], 200.0f, 48.0f, on ? ZetaAccent() : 0, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
+			side->Add(new ZetaCard(names[i], 200.0f, 48.0f, on ? ZetaAccent() : 0, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
 				section_ = i;
 				zetaGroup_ = 0;
 				RecreateViews();
 			});
 		}
-		side->Add(new ZetaText(ZT("Back"), 200.0f, 48.0f, 0x40FFFFFF, 0xFFFFFFFF))->OnClick.Handle<UIScreen>(this, &UIScreen::OnBack);
+		side->Add(new ZetaCard(ZT("Back"), 200.0f, 48.0f, 0x40FFFFFF, 0xFFFFFFFF))->OnClick.Handle<UIScreen>(this, &UIScreen::OnBack);
 
 		ScrollView *scroll = root_->Add(new ScrollView(ORIENT_VERTICAL, new LinearLayoutParams(1.0f)));
 		LinearLayout *page = scroll->Add(new LinearLayout(ORIENT_VERTICAL, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(16))));
@@ -721,7 +758,7 @@ protected:
 			for (int i = 0; i <= 5; i++) {
 				const bool on = g_Config.iZetaTheme == i;
 				const std::string label = i == 0 ? std::string(ZT("Original")) : std::to_string(i);
-				themes->Add(new ZetaText(label, 72.0f, 48.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
+				themes->Add(new ZetaCard(label, 72.0f, 48.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, i](EventParams &) {
 					g_Config.iZetaTheme = i;
 					UIBackgroundShutdown();
 					RecreateViews();
@@ -730,7 +767,7 @@ protected:
 			// ZetaPSP: Custom Theme
 			page->Add(new TextView("Custom Theme"));
 			auto wide = [page](std::string_view text, bool on) {
-				return page->Add(new ZetaText(text, 480.0f, 44.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF));
+				return page->Add(new ZetaCard(text, 480.0f, 44.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF));
 			};
 			wide(ZT("Choose background image"), g_Config.iZetaTheme == 6)->OnClick.Add([this](EventParams &) {
 				const Path savePath = GetSysDirectory(DIRECTORY_SYSTEM) / "zeta_custom.img";
@@ -775,7 +812,7 @@ protected:
 			auto zmark = [&marks, page](int group) { marks.emplace_back((int)page->GetNumSubviews(), group); };
 			zmark(1);
 			auto button = [page](std::string_view text) {
-				return page->Add(new ZetaText(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
+				return page->Add(new ZetaCard(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
 			};
 			if (g_Config.bEnableWlan) {
 				page->Add(new TextView(ZT("Offline only. Turn networking off first.")));
@@ -966,7 +1003,7 @@ protected:
 				});
 			}
 #endif
-			zmark(2);
+			zmark(6);
 			const char *monitor = !g_Config.bZetaMonitor ? ZL("Monitor performa: MATI", "Performance monitor: OFF") :
 				g_Config.bZetaMonitorFull ? ZL("Monitor performa: LENGKAP", "Performance monitor: FULL") : ZL("Monitor performa: RINGKAS", "Performance monitor: SHORT");
 			button(monitor)->OnClick.Add([this](EventParams &) {
@@ -1119,23 +1156,14 @@ protected:
 				screenManager()->push(new GameSettingsScreen(gamePath_));
 			});
 			zmark(5);
-			button("Zeta Plugin (statistik, lapor bug)")->OnClick.Add([this](EventParams &) {
-				screenManager()->push(new ZetaPluginScreen());
-			});
-			button("Auto-Patcher ISO")->OnClick.Add([this](EventParams &) {
-				screenManager()->push(new ZetaPatchScreen());
-			});
 			if (!gamePath_.empty() && !g_Config.bEnableWlan) {
 				button("Zeta Scanner")->OnClick.Add([this](EventParams &) {
 					screenManager()->push(new ZetaScanScreen());
 				});
 			}
-			button("Project 60 FPS")->OnClick.Add([this](EventParams &) {
-				screenManager()->push(new Zeta60Screen());
-			});
 			// Susun tampilan: daftar kategori, atau isi satu kategori.
 			const char *groups[5] = { ZL("Bermain (save, jeda, waktu, kombo)", "Playing (saves, pause, time, combos)"), ZL("Performa dan layar", "Performance and screen"),
-				ZL("Gamepad dan tombol", "Gamepad and buttons"), ZL("Media dan online", "Media and online"), ZL("Modding (patcher, scanner, cheat)", "Modding (patcher, scanner, cheats)") };
+				ZL("Gamepad dan tombol", "Gamepad and buttons"), ZL("Media dan online", "Media and online"), ZL("Modding (scanner, cheat)", "Modding (scanner, cheats)") };
 			const int total = (int)page->GetNumSubviews();
 			int shown = 0;
 			for (size_t m = 0; m < marks.size(); m++) {
@@ -1147,7 +1175,7 @@ protected:
 				}
 			}
 			if (zetaGroup_ == 0) {
-				for (int g = 1; g <= 5; g++) {
+				for (int g : { 1, 2, 5 }) {
 					button(groups[g - 1])->OnClick.Add([this, g](EventParams &) {
 						zetaGroup_ = g;
 						RecreateViews();
@@ -1170,7 +1198,7 @@ protected:
 			if (list.empty()) {
 				page->Add(new TextView(ZT("No button styles found in this build")));
 			}
-			page->Add(new ZetaText(ZT("Restart now"), 360.0f, 44.0f, ZetaAccent(), 0xFF201810))->OnClick.Add([](EventParams &) {
+			page->Add(new ZetaCard(ZT("Restart now"), 360.0f, 44.0f, ZetaAccent(), 0xFF201810))->OnClick.Add([](EventParams &) {
 				System_RestartApp("");
 			});
 			size_t pos = 0;
@@ -1183,7 +1211,7 @@ protected:
 				if (bar == std::string::npos) continue;
 				const std::string id = line.substr(0, bar), name = line.substr(bar + 1);
 				const bool on = g_Config.sZetaButtonStyle == id;
-				page->Add(new ZetaText(std::string(ZT("Button")) + " \"" + name + "\"", 460.0f, 44.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, id](EventParams &) {
+				page->Add(new ZetaCard(std::string(ZT("Button")) + " \"" + name + "\"", 460.0f, 44.0f, on ? ZetaAccent() : 0x40FFFFFF, on ? 0xFF201810 : 0xFFFFFFFF))->OnClick.Add([this, id](EventParams &) {
 					const Path target = GetSysDirectory(DIRECTORY_SYSTEM) / "buttons.svg";
 					if (id == "default") {
 						File::Delete(target);
@@ -1204,7 +1232,7 @@ protected:
 			}
 		} else if (section_ == 3) {
 			auto button = [page](std::string_view text) {
-				return page->Add(new ZetaText(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
+				return page->Add(new ZetaCard(text, 480.0f, 44.0f, 0x40FFFFFF, 0xFFFFFFFF));
 			};
 			const std::string_view presets[6] = { ZT("L2/R2: Off"), ZT("L2/R2: Quick system (load, fast forward)"), ZT("L2/R2: Quick save (save, load)"),
 				ZT("L2/R2: Macro fighting/sports (Square+Cross, Triangle+Circle)"), ZT("L2/R2: Shooter (aim, fire)"), ZT("L2/R2: Racing (brake, gas)") };

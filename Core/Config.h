@@ -763,6 +763,7 @@ public:
 	int iZetaPadColorB = 255;
 	bool bZetaTime = false;
 	bool bZetaRewind = false;
+	bool bZetaRGB = false;
 	int iZetaPadBgAlpha = 80;
 	int iZetaPadBgZoom = 100;
 	int iZetaPadBgX = 50;
