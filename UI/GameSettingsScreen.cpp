@@ -233,16 +233,11 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 		});
 	}
 
-	block("Automatic Translate", [](ViewGroup *parent, SettingsPageHost *h) -> View * {
-		static const char *names[4] = { "Off", "Indonesia", "English", "Melayu" };
-		PopupMultiChoice *c = parent->Add(new PopupMultiChoice(&g_Config.iZetaTranslate, "Automatic Translate (Offline Translator)", names, 0, 4, I18NCat::NONE, h->PageScreenManager()));
-		c->OnChoice.Add([](EventParams &) {
-			if (g_Config.iZetaTranslate)
-				g_Config.iZetaTranslateLang = g_Config.iZetaTranslate;
-		});
-		return c;
+	static bool translateOn;
+	translateOn = g_Config.iZetaTranslate != 0;
+	check(&translateOn, "Automatic Translate (ikut bahasa aplikasi, online)", "Automatic Translate (app language, online)", []() {
+		g_Config.iZetaTranslate = translateOn ? 1 : 0;
 	});
-	check(&g_Config.bZetaPictureTranslate, "Translate Picture", "Translate Picture");
 	check(&g_Config.bZetaReader, "Pembaca Teks game (untuk terjemahan)", "Game text reader (for translation)");
 	check(&g_Config.bZetaInputShow, "Input Show", "Input Show");
 

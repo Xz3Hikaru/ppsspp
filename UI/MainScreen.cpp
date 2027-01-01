@@ -1123,20 +1123,9 @@ protected:
 			}
 			zmark(4);
 			button(g_Config.iZetaTranslate ? "Automatic Translate: ON" : "Automatic Translate: OFF")->OnClick.Add([this](EventParams &) {
-				g_Config.iZetaTranslate = g_Config.iZetaTranslate ? 0 : std::clamp(g_Config.iZetaTranslateLang, 1, 3);
+				g_Config.iZetaTranslate = g_Config.iZetaTranslate ? 0 : 1;
 				if (g_Config.iZetaTranslate)
-					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Butuh aplikasi Offline Translator dengan bahasa yang sudah diunduh.", "Needs the Offline Translator app with the languages downloaded."), 6.0f);
-				RecreateViews();
-			});
-			const char *trLang[3] = { ZL("Bahasa terjemahan: Indonesia", "Translate to: Indonesian"), ZL("Bahasa terjemahan: Inggris", "Translate to: English"), ZL("Bahasa terjemahan: Melayu", "Translate to: Malay") };
-			button(trLang[std::clamp(g_Config.iZetaTranslateLang, 1, 3) - 1])->OnClick.Add([this](EventParams &) {
-				g_Config.iZetaTranslateLang = std::clamp(g_Config.iZetaTranslateLang, 1, 3) % 3 + 1;
-				if (g_Config.iZetaTranslate)
-					g_Config.iZetaTranslate = g_Config.iZetaTranslateLang;
-				RecreateViews();
-			});
-			button(g_Config.bZetaPictureTranslate ? "Translate Picture: ON" : "Translate Picture: OFF")->OnClick.Add([this](EventParams &) {
-				g_Config.bZetaPictureTranslate = !g_Config.bZetaPictureTranslate;
+					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Ikut bahasa aplikasi. Teks game dikirim ke MyMemory (butuh internet).", "Follows the app language. Game text is sent to MyMemory (needs internet)."), 6.0f);
 				RecreateViews();
 			});
 			button("Emulator PS1 / PS2")->OnClick.Add([this](EventParams &) {
@@ -1310,7 +1299,7 @@ protected:
 			button(g_zetaFreeCamOn ? ZT("Free cam joystick: ON") : ZT("Free cam joystick: OFF"))->OnClick.Add([this](EventParams &) {
 				g_zetaFreeCamOn = !g_zetaFreeCamOn;
 				g_Config.touchControlsLandscape.touchRightAnalogStick.show = false;
-				g_OSD.Show(OSDType::MESSAGE_INFO, g_zetaFreeCamOn ? ZL("Free cam: stik kiri menggerakkan kamera", "Free cam: left stick moves the camera") : "Free cam off");
+				g_OSD.Show(OSDType::MESSAGE_INFO, g_zetaFreeCamOn ? ZL("Free cam: geser jari untuk kamera, cubit untuk zoom", "Free cam: drag to move, pinch to zoom") : "Free cam off");
 				RecreateViews();
 			});
 			button(std::string(ZT("Free cam speed")) + ": " + std::to_string((int)g_zetaCamSpeed))->OnClick.Add([this](EventParams &) {

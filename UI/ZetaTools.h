@@ -17,6 +17,7 @@ struct ZetaPatchJob {
 	std::atomic<bool> running{false}, done{false};
 	std::atomic<int> percent{0};
 	std::string message;  // ditulis thread sebelum done, dibaca sesudahnya
+	Path failed;  // file hasil yang gagal, dihapus di thread utama
 };
 inline ZetaPatchJob g_zetaPatch;
 
@@ -54,6 +55,11 @@ public:
 
 	void update() override {
 		ZetaListScreen::update();
+		if (g_zetaPatch.done && !g_zetaPatch.failed.empty()) {
+			File::Delete(g_zetaPatch.failed);
+			g_zetaPatch.failed.clear();
+			g_OSD.Show(OSDType::MESSAGE_ERROR, g_zetaPatch.message, 12.0f);
+		}
 		if (status_)
 			status_->SetText(Status());
 	}
@@ -119,7 +125,9 @@ private:
 			fclose(patch);
 			fclose(out);
 			// Hasil yang gagal dikosongkan tidak dihapus di sini (butuh thread utama); pesan menyebutnya.
-			g_zetaPatch.message = error.empty() ? ok : bad + error + " (" + result.GetFilename() + ZL(" tidak lengkap, hapus saja)", " is incomplete, delete it)");
+			g_zetaPatch.message = error.empty() ? ok : bad + error;
+			if (!error.empty())
+				g_zetaPatch.failed = result;
 			g_zetaPatch.done = true;
 			g_zetaPatch.running = false;
 		}).detach();

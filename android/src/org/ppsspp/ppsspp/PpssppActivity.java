@@ -1496,106 +1496,48 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		Log.i(TAG, "onPause end");
 	}
 
-	// ZetaPSP: terjemahan offline lewat aplikasi open source Offline Translator (API AIDL resminya).
-	private dev.davidv.translator.ITranslationService zetaTranslator;
-	private String[] zetaPending;  // {bahasa, teks}
-	private final android.content.ServiceConnection zetaConnection = new android.content.ServiceConnection() {
-		@Override
-		public void onServiceConnected(android.content.ComponentName name, android.os.IBinder binder) {
-			zetaTranslator = dev.davidv.translator.ITranslationService.Stub.asInterface(binder);
-			if (zetaPending != null) {
-				String[] job = zetaPending;
-				zetaPending = null;
-				zetaTranslate(job[0], job[1]);
-			}
-		}
-
-		@Override
-		public void onServiceDisconnected(android.content.ComponentName name) {
-			zetaTranslator = null;
-		}
-	};
-
-	private static void zetaAnswer(String text, String result) {
-		NativeApp.sendMessageFromJava("zeta_tr", text + "\u001f" + result);
-	}
-
-	private void zetaTranslate(String lang, final String text) {
+	// ZetaPSP: terjemahkan satu kalimat lewat MyMemory (online), di thread terpisah.
+	private void zetaTranslate(String lang, String text) {
+		String result = "";
 		try {
-			if (zetaTranslator == null) {
-				zetaPending = new String[]{lang, text};
-				Intent intent = new Intent("dev.davidv.translator.ITranslationService").setPackage("dev.davidv.translator");
-				if (!bindService(intent, zetaConnection, android.content.Context.BIND_AUTO_CREATE)) {
-					zetaPending = null;
-					zetaAnswer(text, "");
-				}
-				return;
+			boolean japanese = false;
+			for (int i = 0; i < text.length(); i++) {
+				char c = text.charAt(i);
+				japanese |= (c >= 0x3040 && c <= 0x30FF) || (c >= 0x4E00 && c <= 0x9FFF);
 			}
-			// Bahasa asal dikosongkan: dideteksi oleh aplikasinya.
-			zetaTranslator.translate(text, null, lang, new dev.davidv.translator.ITranslationCallback.Stub() {
-				@Override
-				public void onTranslationResult(String translated) {
-					zetaAnswer(text, translated.replace('\n', ' '));
+			String source = japanese ? "ja" : "en";
+			if (source.equals(lang)) {
+				result = text;
+			} else {
+				java.net.URL url = new java.net.URL("https://api.mymemory.translated.net/get?q="
+						+ java.net.URLEncoder.encode(text, "UTF-8") + "&langpair=" + source + "%7C" + lang);
+				java.net.HttpURLConnection http = (java.net.HttpURLConnection) url.openConnection();
+				http.setConnectTimeout(6000);
+				http.setReadTimeout(6000);
+				java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+				try (java.io.InputStream in = http.getInputStream()) {
+					byte[] buffer = new byte[4096];
+					for (int n; (n = in.read(buffer)) > 0; ) {
+						bytes.write(buffer, 0, n);
+					}
 				}
-
-				@Override
-				public void onTranslationError(dev.davidv.translator.TranslationError error) {
-					zetaAnswer(text, "");
+				org.json.JSONObject json = new org.json.JSONObject(bytes.toString("UTF-8"));
+				String translated = json.getJSONObject("responseData").getString("translatedText");
+				if (json.optInt("responseStatus") == 200 && !translated.startsWith("MYMEMORY WARNING")) {
+					result = translated.replace('\n', ' ');
 				}
-			});
+			}
 		} catch (Exception e) {
 			Log.w(TAG, "Translation failed: " + e);
-			zetaTranslator = null;
-			zetaAnswer(text, "");
 		}
-	}
-
-	// ZetaPSP: ambil gambar game lalu buka di Offline Translator (dibaca hurufnya di sana).
-	private static android.view.SurfaceView zetaFindSurface(android.view.View view) {
-		if (view instanceof android.view.SurfaceView) {
-			return (android.view.SurfaceView) view;
-		}
-		if (view instanceof android.view.ViewGroup) {
-			android.view.ViewGroup group = (android.view.ViewGroup) view;
-			for (int i = 0; i < group.getChildCount(); i++) {
-				android.view.SurfaceView found = zetaFindSurface(group.getChildAt(i));
-				if (found != null) {
-					return found;
-				}
-			}
-		}
-		return null;
-	}
-
-	private void zetaTranslatePicture() {
-		final android.view.SurfaceView surface = zetaFindSurface(getWindow().getDecorView());
-		if (android.os.Build.VERSION.SDK_INT < 24 || surface == null || surface.getWidth() == 0) {
-			android.widget.Toast.makeText(this, "Translate Picture: Android 7+", android.widget.Toast.LENGTH_LONG).show();
-			return;
-		}
-		final android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(surface.getWidth(), surface.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-		android.view.PixelCopy.request(surface, bitmap, result -> {
-			if (result != android.view.PixelCopy.SUCCESS) {
-				return;
-			}
-			try {
-				String saved = android.provider.MediaStore.Images.Media.insertImage(getContentResolver(), bitmap, "ZetaTranslate", "ZetaPSP");
-				Intent send = new Intent(Intent.ACTION_SEND).setType("image/*").setPackage("dev.davidv.translator")
-						.putExtra(Intent.EXTRA_STREAM, Uri.parse(saved)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-				startActivity(send);
-			} catch (Exception e) {
-				android.widget.Toast.makeText(this, "Offline Translator belum terpasang / not installed", android.widget.Toast.LENGTH_LONG).show();
-			}
-		}, new android.os.Handler(android.os.Looper.getMainLooper()));
+		NativeApp.sendMessageFromJava("zeta_tr", text + "\u001f" + result);
 	}
 
 	// ZetaPSP: buka game di emulator PS1/PS2 yang terpasang.
 	private void zetaEmulator(String console, String disc, boolean close) {
+		// PS2 menunggu emulator bawaan (Play!). Emulator 64-bit tidak dipakai.
 		String[][] targets = console.equals("ps2")
-				? new String[][]{{"xyz.aethersx2.android", "xyz.aethersx2.android.EmulationActivity"},
-						{"xyz.aethersx2.tturnip", "xyz.aethersx2.android.EmulationActivity"},
-						{"xyz.aethersx2.cturnip", "xyz.aethersx2.android.EmulationActivity"},
-						{"xyz.aethersx2.custom", "xyz.aethersx2.custom.EmulationActivity"}}
+				? new String[][]{}
 				: new String[][]{{"com.github.stenzek.duckstation", "com.github.stenzek.duckstation.EmulationActivity"}};
 		for (String[] target : targets) {
 			try {
@@ -1617,7 +1559,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 			}
 		}
 		android.widget.Toast.makeText(this, console.equals("ps2")
-				? "Pasang AetherSX2/NetherSX2, atau pilih ulang file-nya."
+				? "Emulator PS2 bawaan belum jadi."
 				: "Pasang DuckStation, atau pilih ulang file-nya.", android.widget.Toast.LENGTH_LONG).show();
 	}
 
@@ -2179,7 +2121,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				final int slash = params.indexOf('/', 9);
 				final String lang = params.substring(9, slash);
 				final String text = Uri.decode(params.substring(slash + 1));
-				zetaTranslate(lang, text);
+				new Thread(() -> zetaTranslate(lang, text)).start();
 				return true;
 			}
 			if (params.startsWith("zetaemu://")) {
@@ -2187,10 +2129,6 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				String console = params.substring(10, bar);
 				boolean close = console.startsWith("close-");
 				zetaEmulator(close ? console.substring(6) : console, Uri.decode(params.substring(bar + 1)), close);
-				return true;
-			}
-			if (params.startsWith("zetapic://")) {
-				zetaTranslatePicture();
 				return true;
 			}
 			if (params.startsWith("zetatext://")) {

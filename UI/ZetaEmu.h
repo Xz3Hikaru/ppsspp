@@ -125,8 +125,8 @@ public:
 			ZetaSaveLibrary(all);
 			g_OSD.Show(OSDType::MESSAGE_SUCCESS, ZL("Masuk perpustakaan.", "Added to the library."));
 		});
-		page->Add(new TextView(ZL("Format: PS1 .bin/.cue/.iso/.chd/.pbp, PS2 .iso/.bin/.chd/.cso. Butuh DuckStation (PS1) atau AetherSX2/NetherSX2 (PS2) terpasang, dengan BIOS dari konsolmu sendiri. Save disalin ke PSP/ZetaEmu/Save; impor lewat menu memory card di emulatornya.",
-			"Formats: PS1 .bin/.cue/.iso/.chd/.pbp, PS2 .iso/.bin/.chd/.cso. Needs DuckStation (PS1) or AetherSX2/NetherSX2 (PS2) installed, with a BIOS from your own console. Saves are copied to PSP/ZetaEmu/Save; import them from the emulator's memory card menu.")));
+		page->Add(new TextView(ZL("Format: PS1 .bin/.cue/.iso/.chd/.pbp, PS2 .iso/.bin/.chd/.cso. PS1 memakai DuckStation yang terpasang. PS2 bawaan (Play!) belum jadi. Save disalin ke PSP/ZetaEmu/Save; impor lewat menu memory card di emulatornya.",
+			"Formats: PS1 .bin/.cue/.iso/.chd/.pbp, PS2 .iso/.bin/.chd/.cso. PS1 uses an installed DuckStation. Built-in PS2 (Play!) is not ready yet. Saves are copied to PSP/ZetaEmu/Save; import them from the emulator's memory card menu.")));
 		AddBack(page);
 	}
 

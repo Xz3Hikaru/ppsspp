@@ -356,9 +356,11 @@ static inline void DrawZetaRewindButton(UIContext &dc, const Bounds &bounds) {
 // Pembaca Teks: kalimat dari game di bagian bawah, dengan tombol Terjemahkan.
 inline Bounds g_zetaTranslateRect;
 
-static inline const char *ZetaTargetLang() {
-	static const char *const langs[4] = { "", "id", "en", "ms" };
-	return langs[std::clamp(g_Config.iZetaTranslate, 0, 3)];
+// Bahasa tujuan selalu mengikuti bahasa aplikasi.
+static inline std::string ZetaTargetLang() {
+	if (!g_Config.iZetaTranslate)
+		return "";
+	return g_Config.sLanguageIni.substr(0, 2);
 }
 
 static inline void DrawZetaReader(UIContext &dc, const Bounds &bounds) {
@@ -377,7 +379,7 @@ static inline void DrawZetaReader(UIContext &dc, const Bounds &bounds) {
 		for (auto &line : lines)
 			line = g_zetaGameText.Show(lang, line);
 		if (g_zetaGameText.failures >= 3)
-			lines.push_back(ZL("Terjemahan gagal: pasang Offline Translator dan unduh bahasanya.", "Translation failed: install Offline Translator and download the languages."));
+			lines.push_back(ZL("Terjemahan gagal: cek internet atau jatah harian habis.", "Translation failed: check internet or the daily limit."));
 	}
 	g_zetaTranslateRect = Bounds();
 	if (lines.empty())

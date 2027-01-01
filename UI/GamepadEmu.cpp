@@ -1162,10 +1162,8 @@ GamepadEmuView::GamepadEmuView(const TouchControlConfig &config, float xres, flo
 	const ImageID stickBg = g_Config.iTouchButtonStyle ? ImageID("I_STICK_BG_LINE") : ImageID("I_STICK_BG");
 
 	if (g_zetaFreeCamOn) {
-		// Free cam: tombol disembunyikan. Stik kiri (dan geser/cubit layar) menggerakkan kamera.
+		// Free cam: semua tombol disembunyikan. Geser satu jari dan cubit untuk zoom.
 		ZetaCamPad *pad = Add(new ZetaCamPad(new UI::AnchorLayoutParams(UI::FILL_PARENT, UI::FILL_PARENT, 0.0f, 0.0f, 0.0f, 0.0f)));
-		pad->SetStickArea(config.touchAnalogStick.x * xres, config.touchAnalogStick.y * yres, 110.0f * config.touchAnalogStick.scale);
-		Add(new PSPStick(stickBg, "Left analog stick", stickImage, ImageID("I_STICK"), 0, config.touchAnalogStick.scale, buttonLayoutParams(config.touchAnalogStick)));
 		return;
 	}
 
