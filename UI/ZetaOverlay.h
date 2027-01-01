@@ -377,7 +377,7 @@ static inline void DrawZetaReader(UIContext &dc, const Bounds &bounds) {
 		for (auto &line : lines)
 			line = g_zetaGameText.Show(lang, line);
 		if (g_zetaGameText.failures >= 3)
-			lines.push_back(ZL("Terjemahan gagal: cek internet atau jatah harian habis.", "Translation failed: check internet or the daily limit."));
+			lines.push_back(ZL("Terjemahan gagal: pasang Offline Translator dan unduh bahasanya.", "Translation failed: install Offline Translator and download the languages."));
 	}
 	g_zetaTranslateRect = Bounds();
 	if (lines.empty())
@@ -394,6 +394,17 @@ static inline void DrawZetaReader(UIContext &dc, const Bounds &bounds) {
 	dc.Flush();
 	dc.PopScissor();
 	dc.DrawTextRect(dc.GetTheme().uiFontSmall, ZL("Terjemahkan", "Translate"), g_zetaTranslateRect, 0xFF1F1203, ALIGN_CENTER);
+	dc.Flush();
+}
+
+// Translate Picture: tombol kecil di kiri atas.
+inline Bounds g_zetaPictureRect;
+
+static inline void DrawZetaPictureButton(UIContext &dc, const Bounds &bounds) {
+	g_zetaPictureRect = Bounds(bounds.x + 12.0f, bounds.y + 70.0f, 150.0f, 40.0f);
+	dc.FillRect(UI::Drawable(0xC0F4C638), g_zetaPictureRect);
+	dc.Flush();
+	dc.DrawTextRect(dc.GetTheme().uiFontSmall, "Translate Picture", g_zetaPictureRect, 0xFF1F1203, ALIGN_CENTER);
 	dc.Flush();
 }
 

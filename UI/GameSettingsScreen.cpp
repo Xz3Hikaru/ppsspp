@@ -45,6 +45,7 @@
 #include "Common/File/FileUtil.h"
 #include "UI/Background.h"
 #include "UI/ZetaTools.h"
+#include "UI/ZetaEmu.h"
 #include "UI/AdhocServerScreen.h"
 #include "UI/GameInfoCache.h"
 #include "UI/GamepadEmu.h"
@@ -232,10 +233,16 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 		});
 	}
 
-	block("Auto translate", [](ViewGroup *parent, SettingsPageHost *h) -> View * {
+	block("Automatic Translate", [](ViewGroup *parent, SettingsPageHost *h) -> View * {
 		static const char *names[4] = { "Off", "Indonesia", "English", "Melayu" };
-		return parent->Add(new PopupMultiChoice(&g_Config.iZetaTranslate, ZL("Terjemahan otomatis (online, MyMemory)", "Auto translate (online, MyMemory)"), names, 0, 4, I18NCat::NONE, h->PageScreenManager()));
+		PopupMultiChoice *c = parent->Add(new PopupMultiChoice(&g_Config.iZetaTranslate, "Automatic Translate (Offline Translator)", names, 0, 4, I18NCat::NONE, h->PageScreenManager()));
+		c->OnChoice.Add([](EventParams &) {
+			if (g_Config.iZetaTranslate)
+				g_Config.iZetaTranslateLang = g_Config.iZetaTranslate;
+		});
+		return c;
 	});
+	check(&g_Config.bZetaPictureTranslate, "Translate Picture", "Translate Picture");
 	check(&g_Config.bZetaReader, "Pembaca Teks game (untuk terjemahan)", "Game text reader (for translation)");
 	check(&g_Config.bZetaInputShow, "Input Show", "Input Show");
 
@@ -260,6 +267,7 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 		System_LaunchUrl(LaunchUrlType::BROWSER_URL, url.c_str());
 	});
 #endif
+	button("Emulator PS1 / PS2", "Emulator PS1 / PS2", [](SettingsPageHost *h) { h->PageScreenManager()->push(new ZetaEmuScreen()); });
 	button("Auto-Patcher ISO", "Auto-Patcher ISO", [](SettingsPageHost *h) { h->PageScreenManager()->push(new ZetaPatchScreen()); });
 	button("Zeta Plugin", "Zeta Plugin", [](SettingsPageHost *h) { h->PageScreenManager()->push(new ZetaPluginScreen()); });
 	button("Project 60 FPS", "Project 60 FPS", [](SettingsPageHost *h) { h->PageScreenManager()->push(new Zeta60Screen()); });

@@ -37,6 +37,7 @@
 #include "UI/ZetaSaveBackup.h"
 #include "UI/ZetaScreens.h"
 #include "UI/ZetaTools.h"
+#include "UI/ZetaEmu.h"
 #include "Core/Core.h"
 #include "Common/UI/PopupScreens.h"
 #include "Common/UI/View.h"
@@ -1121,13 +1122,25 @@ protected:
 				page->Add(new PopupSliderChoice(&g_Config.iZetaPadSize, 50, 200, 100, ZL("Ukuran gamepad", "Gamepad size"), 10, screenManager(), "%"));
 			}
 			zmark(4);
-			const char *trNames[4] = { ZL("Terjemahan otomatis: MATI", "Auto translate: OFF"), ZL("Terjemahan otomatis: Indonesia", "Auto translate: Indonesian"),
-				ZL("Terjemahan otomatis: Inggris", "Auto translate: English"), ZL("Terjemahan otomatis: Melayu", "Auto translate: Malay") };
-			button(trNames[std::clamp(g_Config.iZetaTranslate, 0, 3)])->OnClick.Add([this](EventParams &) {
-				g_Config.iZetaTranslate = (g_Config.iZetaTranslate + 1) % 4;
-				if (g_Config.iZetaTranslate == 1)
-					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Teks game dikirim ke layanan MyMemory untuk diterjemahkan (butuh internet).", "Game text is sent to the MyMemory service to be translated (needs internet)."), 6.0f);
+			button(g_Config.iZetaTranslate ? "Automatic Translate: ON" : "Automatic Translate: OFF")->OnClick.Add([this](EventParams &) {
+				g_Config.iZetaTranslate = g_Config.iZetaTranslate ? 0 : std::clamp(g_Config.iZetaTranslateLang, 1, 3);
+				if (g_Config.iZetaTranslate)
+					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Butuh aplikasi Offline Translator dengan bahasa yang sudah diunduh.", "Needs the Offline Translator app with the languages downloaded."), 6.0f);
 				RecreateViews();
+			});
+			const char *trLang[3] = { ZL("Bahasa terjemahan: Indonesia", "Translate to: Indonesian"), ZL("Bahasa terjemahan: Inggris", "Translate to: English"), ZL("Bahasa terjemahan: Melayu", "Translate to: Malay") };
+			button(trLang[std::clamp(g_Config.iZetaTranslateLang, 1, 3) - 1])->OnClick.Add([this](EventParams &) {
+				g_Config.iZetaTranslateLang = std::clamp(g_Config.iZetaTranslateLang, 1, 3) % 3 + 1;
+				if (g_Config.iZetaTranslate)
+					g_Config.iZetaTranslate = g_Config.iZetaTranslateLang;
+				RecreateViews();
+			});
+			button(g_Config.bZetaPictureTranslate ? "Translate Picture: ON" : "Translate Picture: OFF")->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaPictureTranslate = !g_Config.bZetaPictureTranslate;
+				RecreateViews();
+			});
+			button("Emulator PS1 / PS2")->OnClick.Add([this](EventParams &) {
+				screenManager()->push(new ZetaEmuScreen());
 			});
 			button("Multiplayer")->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new ZetaMultiScreen());
@@ -1508,9 +1521,8 @@ void MainScreen::CreateViews() {
 			screenManager()->push(CreateZetaXyzScreen(Path()));
 		});
 		bar->Add(new Spacer(0.0f, new LinearLayoutParams(1.0f)));
-		bar->Add(new ZetaText("?", 48.0f, 48.0f, 0x50FFFFFF, white))->OnClick.Add([](UI::EventParams &) {
-			auto mm2 = GetI18NCategory(I18NCat::MAINMENU);
-			g_OSD.Show(OSDType::MESSAGE_INFO, mm2->T("Coming soon"));
+		bar->Add(new ZetaText("Emulator", 100.0f, 48.0f, 0x50FFFFFF, white))->OnClick.Add([this](UI::EventParams &) {
+			screenManager()->push(new ZetaEmuScreen());
 		});
 		bar->Add(new Choice(ImageID("I_GEAR"), new LinearLayoutParams(56.0f, 48.0f)))->OnClick.Handle(this, &MainScreen::OnGameSettings);
 		zetaClock_ = bar->Add(new TextView("", ALIGN_VCENTER, false, new LinearLayoutParams(130.0f, WRAP_CONTENT, 0.0f, UI::Gravity::G_VCENTER)));

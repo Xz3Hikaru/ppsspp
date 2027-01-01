@@ -765,7 +765,9 @@ public:
 	bool bZetaRewind = false;
 	bool bZetaRGB = false;
 	bool bZetaReader = false;
-	int iZetaTranslate = 0;
+	int iZetaTranslate = 0;  // 0 = mati, selain itu bahasa
+	int iZetaTranslateLang = 1;
+	bool bZetaPictureTranslate = false;
 	int iZetaPadBgAlpha = 80;
 	int iZetaPadBgZoom = 100;
 	int iZetaPadBgX = 50;
