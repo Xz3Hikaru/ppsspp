@@ -235,8 +235,10 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 
 	static bool translateOn;
 	translateOn = g_Config.iZetaTranslate != 0;
-	check(&translateOn, "Automatic Translate (ikut bahasa aplikasi, online)", "Automatic Translate (app language, online)", []() {
+	check(&translateOn, "Automatic Translate (ikut bahasa aplikasi, offline)", "Automatic Translate (app language, offline)", []() {
 		g_Config.iZetaTranslate = translateOn ? 1 : 0;
+		if (translateOn)
+			System_LaunchUrl(LaunchUrlType::BROWSER_URL, "zetatrsetup://");
 	});
 	check(&g_Config.bZetaReader, "Pembaca Teks game (untuk terjemahan)", "Game text reader (for translation)");
 	check(&g_Config.bZetaInputShow, "Input Show", "Input Show");

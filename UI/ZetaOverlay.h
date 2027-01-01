@@ -379,7 +379,7 @@ static inline void DrawZetaReader(UIContext &dc, const Bounds &bounds) {
 		for (auto &line : lines)
 			line = g_zetaGameText.Show(lang, line);
 		if (g_zetaGameText.failures >= 3)
-			lines.push_back(ZL("Terjemahan gagal: cek internet atau jatah harian habis.", "Translation failed: check internet or the daily limit."));
+			lines.push_back(ZL("Terjemahan gagal: pasang Offline Translator dan unduh bahasanya.", "Translation failed: install Offline Translator and download the languages."));
 	}
 	g_zetaTranslateRect = Bounds();
 	if (lines.empty())

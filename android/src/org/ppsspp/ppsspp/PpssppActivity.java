@@ -1496,41 +1496,166 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		Log.i(TAG, "onPause end");
 	}
 
-	// ZetaPSP: terjemahkan satu kalimat lewat MyMemory (online), di thread terpisah.
-	private void zetaTranslate(String lang, String text) {
-		String result = "";
+	// ZetaPSP: terjemahan offline lewat aplikasi open source Offline Translator (API AIDL resminya).
+	private dev.davidv.translator.ITranslationService zetaTranslator;
+	private String[] zetaPending;  // {bahasa, teks}
+	private final android.content.ServiceConnection zetaConnection = new android.content.ServiceConnection() {
+		@Override
+		public void onServiceConnected(android.content.ComponentName name, android.os.IBinder binder) {
+			zetaTranslator = dev.davidv.translator.ITranslationService.Stub.asInterface(binder);
+			if (zetaPending != null) {
+				String[] job = zetaPending;
+				zetaPending = null;
+				zetaTranslate(job[0], job[1]);
+			}
+		}
+
+		@Override
+		public void onServiceDisconnected(android.content.ComponentName name) {
+			zetaTranslator = null;
+		}
+	};
+
+	private static void zetaAnswer(String text, String result) {
+		NativeApp.sendMessageFromJava("zeta_tr", text + "\u001f" + result);
+	}
+
+	private void zetaTranslate(String lang, final String text) {
 		try {
-			boolean japanese = false;
-			for (int i = 0; i < text.length(); i++) {
-				char c = text.charAt(i);
-				japanese |= (c >= 0x3040 && c <= 0x30FF) || (c >= 0x4E00 && c <= 0x9FFF);
-			}
-			String source = japanese ? "ja" : "en";
-			if (source.equals(lang)) {
-				result = text;
-			} else {
-				java.net.URL url = new java.net.URL("https://api.mymemory.translated.net/get?q="
-						+ java.net.URLEncoder.encode(text, "UTF-8") + "&langpair=" + source + "%7C" + lang);
-				java.net.HttpURLConnection http = (java.net.HttpURLConnection) url.openConnection();
-				http.setConnectTimeout(6000);
-				http.setReadTimeout(6000);
-				java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-				try (java.io.InputStream in = http.getInputStream()) {
-					byte[] buffer = new byte[4096];
-					for (int n; (n = in.read(buffer)) > 0; ) {
-						bytes.write(buffer, 0, n);
-					}
+			if (zetaTranslator == null) {
+				zetaPending = new String[]{lang, text};
+				Intent intent = new Intent("dev.davidv.translator.ITranslationService").setPackage("dev.davidv.translator");
+				if (!bindService(intent, zetaConnection, android.content.Context.BIND_AUTO_CREATE)) {
+					zetaPending = null;
+					zetaAnswer(text, "");
 				}
-				org.json.JSONObject json = new org.json.JSONObject(bytes.toString("UTF-8"));
-				String translated = json.getJSONObject("responseData").getString("translatedText");
-				if (json.optInt("responseStatus") == 200 && !translated.startsWith("MYMEMORY WARNING")) {
-					result = translated.replace('\n', ' ');
-				}
+				return;
 			}
+			// Bahasa asal dikosongkan: dideteksi oleh aplikasinya.
+			zetaTranslator.translate(text, null, lang, new dev.davidv.translator.ITranslationCallback.Stub() {
+				@Override
+				public void onTranslationResult(String translated) {
+					zetaAnswer(text, translated.replace('\n', ' '));
+				}
+
+				@Override
+				public void onTranslationError(dev.davidv.translator.TranslationError error) {
+					zetaAnswer(text, "");
+				}
+			});
 		} catch (Exception e) {
 			Log.w(TAG, "Translation failed: " + e);
+			zetaTranslator = null;
+			zetaAnswer(text, "");
 		}
-		NativeApp.sendMessageFromJava("zeta_tr", text + "\u001f" + result);
+	}
+
+	// ZetaPSP: pasang Offline Translator (open source) kalau belum ada.
+	private static final String ZETA_TR_PAGE = "https://github.com/DavidVentura/offline-translator/releases/latest";
+	private boolean zetaAsked = false;
+
+	private boolean zetaTranslatorInstalled() {
+		try {
+			getPackageManager().getPackageInfo("dev.davidv.translator", 0);
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
+	private void zetaOfferTranslator() {
+		if (zetaTranslatorInstalled()) {
+			return;
+		}
+		boolean id = Locale.getDefault().getLanguage().startsWith("in") || Locale.getDefault().getLanguage().startsWith("id");
+		new android.app.AlertDialog.Builder(this)
+				.setTitle("Offline Translator (open source)")
+				.setMessage(id ? "Dibutuhkan untuk terjemahan offline. Pasang sekali, lalu unduh bahasanya di dalam aplikasi itu."
+						: "Needed for offline translation. Install it once, then download the languages inside it.")
+				.setPositiveButton(id ? "Unduh di sini" : "Download here", (d, w) -> new Thread(this::zetaDownloadTranslator).start())
+				.setNeutralButton(id ? "Lewat browser" : "Use browser", (d, w) -> zetaOpenPage())
+				.setNegativeButton(id ? "Batal" : "Cancel", null)
+				.show();
+	}
+
+	private void zetaOpenPage() {
+		try {
+			startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ZETA_TR_PAGE)));
+		} catch (Exception e) {
+			Log.w(TAG, "No browser: " + e);
+		}
+	}
+
+	private void zetaToast(final String text) {
+		runOnUiThread(() -> android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show());
+	}
+
+	// Cari APK resmi yang cocok dengan HP, unduh lewat DownloadManager, lalu buka pemasang Android.
+	private void zetaDownloadTranslator() {
+		try {
+			java.net.HttpURLConnection http = (java.net.HttpURLConnection)
+					new java.net.URL("https://api.github.com/repos/DavidVentura/offline-translator/releases/latest").openConnection();
+			java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+			try (java.io.InputStream in = http.getInputStream()) {
+				byte[] buffer = new byte[4096];
+				for (int n; (n = in.read(buffer)) > 0; ) {
+					bytes.write(buffer, 0, n);
+				}
+			}
+			org.json.JSONArray assets = new org.json.JSONObject(bytes.toString("UTF-8")).getJSONArray("assets");
+			boolean arm64 = android.os.Process.is64Bit();
+			String best = null, any = null;
+			for (int i = 0; i < assets.length(); i++) {
+				String name = assets.getJSONObject(i).getString("name").toLowerCase(Locale.ROOT);
+				String link = assets.getJSONObject(i).getString("browser_download_url");
+				if (!name.endsWith(".apk")) {
+					continue;
+				}
+				boolean wide = name.contains("arm64") || name.contains("aarch64");
+				boolean narrow = name.contains("armv7") || name.contains("armeabi") || name.contains("arm32");
+				if (arm64 ? wide : narrow) {
+					best = link;
+				} else if (!wide && !narrow && !name.contains("x86")) {
+					any = link;
+				}
+			}
+			final String url = best != null ? best : any;
+			if (url == null) {
+				runOnUiThread(this::zetaOpenPage);
+				return;
+			}
+			android.app.DownloadManager manager = (android.app.DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+			android.app.DownloadManager.Request request = new android.app.DownloadManager.Request(Uri.parse(url))
+					.setTitle("Offline Translator")
+					.setMimeType("application/vnd.android.package-archive")
+					.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+					.setDestinationInExternalFilesDir(this, android.os.Environment.DIRECTORY_DOWNLOADS, "offline-translator.apk");
+			long id = manager.enqueue(request);
+			zetaToast("Download...");
+			while (true) {
+				Thread.sleep(1500);
+				int status = android.app.DownloadManager.STATUS_FAILED;
+				try (android.database.Cursor c = manager.query(new android.app.DownloadManager.Query().setFilterById(id))) {
+					if (c.moveToFirst()) {
+						status = c.getInt(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS));
+					}
+				}
+				if (status == android.app.DownloadManager.STATUS_SUCCESSFUL) {
+					break;
+				}
+				if (status == android.app.DownloadManager.STATUS_FAILED) {
+					throw new java.io.IOException("download failed");
+				}
+			}
+			Intent install = new Intent(Intent.ACTION_VIEW)
+					.setDataAndType(manager.getUriForDownloadedFile(id), "application/vnd.android.package-archive")
+					.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+			startActivity(install);
+		} catch (Exception e) {
+			Log.w(TAG, "Translator download failed: " + e);
+			zetaToast("Download gagal, buka lewat browser / failed, opening browser");
+			runOnUiThread(this::zetaOpenPage);
+		}
 	}
 
 	// ZetaPSP: buka game di emulator PS1/PS2 yang terpasang.
@@ -2121,7 +2246,15 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				final int slash = params.indexOf('/', 9);
 				final String lang = params.substring(9, slash);
 				final String text = Uri.decode(params.substring(slash + 1));
-				new Thread(() -> zetaTranslate(lang, text)).start();
+				if (zetaTranslatorInstalled()) {
+					zetaTranslate(lang, text);
+				} else {
+					zetaAnswer(text, "");
+					if (!zetaAsked) {
+						zetaAsked = true;
+						zetaOfferTranslator();
+					}
+				}
 				return true;
 			}
 			if (params.startsWith("zetaemu://")) {
@@ -2129,6 +2262,10 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 				String console = params.substring(10, bar);
 				boolean close = console.startsWith("close-");
 				zetaEmulator(close ? console.substring(6) : console, Uri.decode(params.substring(bar + 1)), close);
+				return true;
+			}
+			if (params.startsWith("zetatrsetup://")) {
+				zetaOfferTranslator();
 				return true;
 			}
 			if (params.startsWith("zetatext://")) {

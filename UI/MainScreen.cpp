@@ -1125,7 +1125,7 @@ protected:
 			button(g_Config.iZetaTranslate ? "Automatic Translate: ON" : "Automatic Translate: OFF")->OnClick.Add([this](EventParams &) {
 				g_Config.iZetaTranslate = g_Config.iZetaTranslate ? 0 : 1;
 				if (g_Config.iZetaTranslate)
-					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Ikut bahasa aplikasi. Teks game dikirim ke MyMemory (butuh internet).", "Follows the app language. Game text is sent to MyMemory (needs internet)."), 6.0f);
+					System_LaunchUrl(LaunchUrlType::BROWSER_URL, "zetatrsetup://");
 				RecreateViews();
 			});
 			button("Emulator PS1 / PS2")->OnClick.Add([this](EventParams &) {
