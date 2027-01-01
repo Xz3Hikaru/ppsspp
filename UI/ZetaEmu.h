@@ -7,6 +7,8 @@
 
 #include "Common/Render/DrawBuffer.h"
 #include "UI/ZetaScreens.h"
+#include "UI/Background.h"
+#include "UI/GameInfoCache.h"
 
 struct ZetaEmuGame {
 	std::string console, disc, save;  // console: "ps1" atau "ps2"
@@ -42,7 +44,12 @@ static inline void ZetaSaveLibrary(const std::vector<ZetaEmuGame> &games) {
 }
 
 static inline void ZetaEmuLaunch(const ZetaEmuGame &game) {
-	const std::string url = "zetaemu://" + game.console + "|" + UriEncode(game.disc);
+	// Gambar dan ikon dilepas dulu supaya emulator dapat lebih banyak memori.
+	UIBackgroundShutdown();
+	if (g_gameInfoCache)
+		g_gameInfoCache->Clear();
+	g_Config.Save("zeta emulator");
+	const std::string url = std::string("zetaemu://") + (g_Config.bZetaEmuClose ? "close-" : "") + game.console + "|" + UriEncode(game.disc);
 	System_LaunchUrl(LaunchUrlType::BROWSER_URL, url.c_str());
 }
 
@@ -101,6 +108,7 @@ public:
 		});
 		CheckBox *keep = page->Add(new CheckBox(&keep_, ZL("Simpan Save Data", "Keep a copy of the Save Data")));
 		keep->SetEnabled(!game_.save.empty());
+		page->Add(new CheckBox(&g_Config.bZetaEmuClose, ZL("Tutup ZetaPSP saat main (hemat RAM)", "Close ZetaPSP while playing (saves RAM)")));
 		page->Add(new Choice(ZL("Masuk Game", "Start Game")))->OnClick.Add([this](EventParams &) {
 			if (!Ready())
 				return;

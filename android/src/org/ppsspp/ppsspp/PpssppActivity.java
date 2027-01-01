@@ -1590,7 +1590,7 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	}
 
 	// ZetaPSP: buka game di emulator PS1/PS2 yang terpasang.
-	private void zetaEmulator(String console, String disc) {
+	private void zetaEmulator(String console, String disc, boolean close) {
 		String[][] targets = console.equals("ps2")
 				? new String[][]{{"xyz.aethersx2.android", "xyz.aethersx2.android.EmulationActivity"},
 						{"xyz.aethersx2.tturnip", "xyz.aethersx2.android.EmulationActivity"},
@@ -1605,6 +1605,10 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 					intent.setData(Uri.parse(disc)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 				}
 				startActivity(intent);
+				if (close) {
+					// Tunda sebentar supaya emulator sempat mengambil izin baca file.
+					new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::finishAndRemoveTask, 2500);
+				}
 				return;
 			} catch (android.content.ActivityNotFoundException e) {
 				// Belum terpasang, coba berikutnya.
@@ -2180,7 +2184,9 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 			}
 			if (params.startsWith("zetaemu://")) {
 				final int bar = params.indexOf('|');
-				zetaEmulator(params.substring(10, bar), Uri.decode(params.substring(bar + 1)));
+				String console = params.substring(10, bar);
+				boolean close = console.startsWith("close-");
+				zetaEmulator(close ? console.substring(6) : console, Uri.decode(params.substring(bar + 1)), close);
 				return true;
 			}
 			if (params.startsWith("zetapic://")) {

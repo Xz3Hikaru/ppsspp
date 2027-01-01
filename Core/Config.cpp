@@ -1579,6 +1579,7 @@ static constexpr ConfigSetting systemParamSettings[] = {
 	ConfigSetting("ZetaPadY", SETTING(g_Config, iZetaPadY), 80, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTime", SETTING(g_Config, bZetaTime), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTranslateLang", SETTING(g_Config, iZetaTranslateLang), 1, CfgFlag::DEFAULT),
+	ConfigSetting("ZetaEmuClose", SETTING(g_Config, bZetaEmuClose), true, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaPictureTranslate", SETTING(g_Config, bZetaPictureTranslate), false, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaTranslate", SETTING(g_Config, iZetaTranslate), 0, CfgFlag::DEFAULT),
 	ConfigSetting("ZetaReader", SETTING(g_Config, bZetaReader), false, CfgFlag::DEFAULT),

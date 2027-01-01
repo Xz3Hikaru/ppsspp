@@ -2468,16 +2468,12 @@ static void DrawZetaInputShow(UIContext &dc, const Bounds &bounds) {
 
 void EmuScreen::renderUI() {
 	{
-		// Lama main dihitung dari frame yang tampil, disimpan tiap menit.
+		// Lama main dihitung dari frame yang tampil, ditulis saat keluar game (menulis saat main bisa bikin macet).
 		static double lastTick = 0.0;
 		const double now = time_now_d();
 		if (now - lastTick < 1.0)
 			g_zetaPlayed += now - lastTick;
 		lastTick = now;
-		if (g_zetaPlayed >= 60.0 && PSP_IsInited()) {
-			ZetaAddStat(g_paramSFO.GetDiscID(), "", 0, (int)g_zetaPlayed, 0);
-			g_zetaPlayed = 0.0;
-		}
 	}
 	const bool zetaOffline = !g_Config.bEnableWlan;
 	ZetaTimeControl(zetaOffline);
