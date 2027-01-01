@@ -1496,6 +1496,43 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 		Log.i(TAG, "onPause end");
 	}
 
+	private void zetaTranslate(String lang, String text) {
+		String result = "";
+		try {
+			// Huruf Jepang atau Tionghoa dianggap Jepang, selain itu Inggris.
+			boolean japanese = false;
+			for (int i = 0; i < text.length(); i++) {
+				char c = text.charAt(i);
+				japanese |= (c >= 0x3040 && c <= 0x30FF) || (c >= 0x4E00 && c <= 0x9FFF);
+			}
+			String source = japanese ? "ja" : "en";
+			if (source.equals(lang)) {
+				result = text;
+			} else {
+				java.net.URL url = new java.net.URL("https://api.mymemory.translated.net/get?q="
+						+ java.net.URLEncoder.encode(text, "UTF-8") + "&langpair=" + source + "%7C" + lang);
+				java.net.HttpURLConnection http = (java.net.HttpURLConnection) url.openConnection();
+				http.setConnectTimeout(6000);
+				http.setReadTimeout(6000);
+				java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+				try (java.io.InputStream in = http.getInputStream()) {
+					byte[] buffer = new byte[4096];
+					for (int n; (n = in.read(buffer)) > 0; ) {
+						bytes.write(buffer, 0, n);
+					}
+				}
+				org.json.JSONObject json = new org.json.JSONObject(bytes.toString("UTF-8"));
+				String translated = json.getJSONObject("responseData").getString("translatedText");
+				if (json.optInt("responseStatus") == 200 && !translated.startsWith("MYMEMORY WARNING")) {
+					result = translated.replace('\n', ' ');
+				}
+			}
+		} catch (Exception e) {
+			Log.w(TAG, "Translation failed: " + e);
+		}
+		NativeApp.sendMessageFromJava("zeta_tr", text + "\u001f" + result);
+	}
+
 	// ZetaPSP: suhu baterai untuk monitor performa (dalam 0,1 derajat C).
 	private final android.content.BroadcastReceiver zetaBattery = new android.content.BroadcastReceiver() {
 		@Override
@@ -2049,6 +2086,14 @@ public class PpssppActivity extends AppCompatActivity implements SensorEventList
 	public boolean processCommand(String command, String params) {
 		SurfaceView surfView = mSurfaceView;
 		if (command.equals("launchBrowser")) {
+			if (params.startsWith("zetatr://")) {
+				// ZetaPSP: terjemahkan satu kalimat lewat MyMemory, di thread terpisah.
+				final int slash = params.indexOf('/', 9);
+				final String lang = params.substring(9, slash);
+				final String text = Uri.decode(params.substring(slash + 1));
+				new Thread(() -> zetaTranslate(lang, text)).start();
+				return true;
+			}
 			if (params.startsWith("zetatext://")) {
 				// ZetaPSP: kirim teks game ke aplikasi penerjemah pilihan pengguna.
 				Intent send = new Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")

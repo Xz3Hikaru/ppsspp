@@ -4,6 +4,7 @@
 // Game yang memakai huruf berupa gambar sendiri tidak akan terbaca.
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <mutex>
 #include <string>
 
@@ -65,10 +66,50 @@ struct ZetaGameText {
 			Finish();
 		return lines;
 	}
+	// Terjemahan: disimpan supaya kalimat yang sama tidak dikirim dua kali.
+	std::map<std::string, std::string> translated;
+	std::string waiting;
+	double askedAt = -10.0;
+	int failures = 0;
+
+	// Kalimat berikutnya yang perlu diterjemahkan, atau kosong. Satu permintaan sekali jalan.
+	std::string Next(const std::string &lang) {
+		std::lock_guard<std::mutex> guard(lock);
+		const double now = time_now_d();
+		if (failures >= 3 || now - askedAt < 1.5 || (!waiting.empty() && now - askedAt < 10.0))
+			return "";
+		for (auto it = lines.rbegin(); it != lines.rend(); ++it) {
+			if (!translated.count(lang + *it)) {
+				waiting = lang + *it;
+				askedAt = now;
+				return *it;
+			}
+		}
+		return "";
+	}
+	void Answer(const std::string &result) {
+		std::lock_guard<std::mutex> guard(lock);
+		if (result.empty()) {
+			failures++;
+		} else if (!waiting.empty()) {
+			if (translated.size() > 300)
+				translated.clear();
+			translated[waiting] = result;
+			failures = 0;
+		}
+		waiting.clear();
+	}
+	std::string Show(const std::string &lang, const std::string &line) {
+		std::lock_guard<std::mutex> guard(lock);
+		const auto it = translated.find(lang + line);
+		return it == translated.end() ? line : it->second;
+	}
 	void Clear() {
 		std::lock_guard<std::mutex> guard(lock);
 		burst.clear();
 		lines.clear();
+		waiting.clear();
+		failures = 0;
 	}
 };
 inline ZetaGameText g_zetaGameText;

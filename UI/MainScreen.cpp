@@ -1121,6 +1121,14 @@ protected:
 				page->Add(new PopupSliderChoice(&g_Config.iZetaPadSize, 50, 200, 100, ZL("Ukuran gamepad", "Gamepad size"), 10, screenManager(), "%"));
 			}
 			zmark(4);
+			const char *trNames[4] = { ZL("Terjemahan otomatis: MATI", "Auto translate: OFF"), ZL("Terjemahan otomatis: Indonesia", "Auto translate: Indonesian"),
+				ZL("Terjemahan otomatis: Inggris", "Auto translate: English"), ZL("Terjemahan otomatis: Melayu", "Auto translate: Malay") };
+			button(trNames[std::clamp(g_Config.iZetaTranslate, 0, 3)])->OnClick.Add([this](EventParams &) {
+				g_Config.iZetaTranslate = (g_Config.iZetaTranslate + 1) % 4;
+				if (g_Config.iZetaTranslate == 1)
+					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Teks game dikirim ke layanan MyMemory untuk diterjemahkan (butuh internet).", "Game text is sent to the MyMemory service to be translated (needs internet)."), 6.0f);
+				RecreateViews();
+			});
 			button("Multiplayer")->OnClick.Add([this](EventParams &) {
 				screenManager()->push(new ZetaMultiScreen());
 			});

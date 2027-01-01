@@ -100,6 +100,7 @@ struct JNIEnv {};
 #include "Common/StringUtils.h"
 #include "Common/TimeUtil.h"
 
+#include "Core/ZetaGameText.h"
 #include "Core/CmdLine.h"
 #include "Core/Config.h"
 #include "Core/ConfigValues.h"
@@ -1566,6 +1567,10 @@ extern "C" void JNICALL Java_org_ppsspp_ppsspp_NativeApp_sendMessageFromJava(JNI
 		SetAdditionalStorageDirs(prm);
 		// The game browser only adds the SD card button if there's one.
 		System_PostUIMessage(UIMessage::RECREATE_VIEWS);
+	} else if (msg == "zeta_tr") {
+		// ZetaPSP: "asli<US>terjemahan"
+		const size_t at = prm.find('\x1f');
+		g_zetaGameText.Answer(at == std::string::npos ? "" : prm.substr(at + 1));
 	} else if (msg == "zeta_batt") {
 		int temp = 0, level = -1, charging = 0;
 		sscanf(prm.c_str(), "%d,%d,%d", &temp, &level, &charging);

@@ -1374,7 +1374,7 @@ bool EmuScreen::touch(const TouchInput &touch) {
 	System_Notify(SystemNotification::ACTIVITY);
 
 	// ZetaPSP: tombol jeda dan geser Gamepad UI
-	if (g_Config.bZetaReader && (touch.flags & TouchInputFlags::DOWN) && g_zetaTranslateRect.Contains(touch.x, touch.y)) {
+	if ((g_Config.bZetaReader || g_Config.iZetaTranslate > 0) && (touch.flags & TouchInputFlags::DOWN) && g_zetaTranslateRect.Contains(touch.x, touch.y)) {
 		std::string all;
 		for (const auto &line : g_zetaGameText.Lines())
 			all += line + "\n";
@@ -2405,7 +2405,7 @@ bool EmuScreen::hasVisibleUI() {
 	// Regular but uncommon UI.
 	if (saveStatePreview_->GetVisibility() != UI::V_GONE || loadingSpinner_->GetVisibility() == UI::V_VISIBLE || saveStateSpinner_->GetVisibility() == UI::V_VISIBLE)
 		return true;
-	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_Config.bZetaReader || g_Config.bZetaRewind || g_zetaPauseRequest)
+	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_Config.bZetaReader || g_Config.iZetaTranslate > 0 || g_Config.bZetaRewind || g_zetaPauseRequest)
 		return true;
 	DisplayLayoutConfig &config = g_Config.GetDisplayLayoutConfig(GetDeviceOrientation());
 	if (config.bEnableCardboardVR || g_Config.bEnableNetworkChat)
@@ -2529,7 +2529,7 @@ void EmuScreen::renderUI() {
 		if (g_Config.bZetaRewind && !g_Config.bEnableWlan) {
 			DrawZetaRewindButton(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}
-		if (g_Config.bZetaReader) {
+		if (g_Config.bZetaReader || g_Config.iZetaTranslate > 0) {
 			DrawZetaReader(*ctx, ctx->GetLayoutBounds(ViewLayoutMode::ApplyInsets, UseImmersiveMode()));
 		}
 		if (g_Config.bZetaInputShow) {

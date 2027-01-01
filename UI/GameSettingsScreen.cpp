@@ -232,6 +232,10 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 		});
 	}
 
+	block("Auto translate", [](ViewGroup *parent, SettingsPageHost *h) -> View * {
+		static const char *names[4] = { "Off", "Indonesia", "English", "Melayu" };
+		return parent->Add(new PopupMultiChoice(&g_Config.iZetaTranslate, ZL("Terjemahan otomatis (online, MyMemory)", "Auto translate (online, MyMemory)"), names, 0, 4, I18NCat::NONE, h->PageScreenManager()));
+	});
 	check(&g_Config.bZetaReader, "Pembaca Teks game (untuk terjemahan)", "Game text reader (for translation)");
 	check(&g_Config.bZetaInputShow, "Input Show", "Input Show");
 

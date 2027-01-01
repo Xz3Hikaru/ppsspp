@@ -18,6 +18,8 @@
 #include "Core/HLE/sceCtrl.h"
 #include "Core/HW/Display.h"
 #include "Core/ZetaGameText.h"
+#include "Common/Net/URL.h"
+#include "Common/System/System.h"
 #include "Core/System.h"
 #include "UI/Background.h"
 #include "UI/ZetaSkins.h"
@@ -354,8 +356,29 @@ static inline void DrawZetaRewindButton(UIContext &dc, const Bounds &bounds) {
 // Pembaca Teks: kalimat dari game di bagian bawah, dengan tombol Terjemahkan.
 inline Bounds g_zetaTranslateRect;
 
+static inline const char *ZetaTargetLang() {
+	static const char *const langs[4] = { "", "id", "en", "ms" };
+	return langs[std::clamp(g_Config.iZetaTranslate, 0, 3)];
+}
+
 static inline void DrawZetaReader(UIContext &dc, const Bounds &bounds) {
-	const std::deque<std::string> lines = g_zetaGameText.Lines();
+	std::deque<std::string> lines = g_zetaGameText.Lines();
+	const std::string lang = ZetaTargetLang();
+	if (!lang.empty()) {
+		// Terjemahan otomatis: minta yang belum ada, tampilkan yang sudah ada.
+		std::string next = g_zetaGameText.Next(lang);
+		if (!next.empty()) {
+			// Layanan membatasi 500 byte per permintaan. Potong di batas huruf.
+			while (next.size() > 450 || (!next.empty() && ((unsigned char)next.back() & 0xC0) == 0x80 && next.size() > 447))
+				next.pop_back();
+			const std::string url = "zetatr://" + lang + "/" + UriEncode(next);
+			System_LaunchUrl(LaunchUrlType::BROWSER_URL, url.c_str());
+		}
+		for (auto &line : lines)
+			line = g_zetaGameText.Show(lang, line);
+		if (g_zetaGameText.failures >= 3)
+			lines.push_back(ZL("Terjemahan gagal: cek internet atau jatah harian habis.", "Translation failed: check internet or the daily limit."));
+	}
 	g_zetaTranslateRect = Bounds();
 	if (lines.empty())
 		return;

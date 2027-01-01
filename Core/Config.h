@@ -765,6 +765,7 @@ public:
 	bool bZetaRewind = false;
 	bool bZetaRGB = false;
 	bool bZetaReader = false;
+	int iZetaTranslate = 0;
 	int iZetaPadBgAlpha = 80;
 	int iZetaPadBgZoom = 100;
 	int iZetaPadBgX = 50;
