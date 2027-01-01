@@ -205,10 +205,11 @@ static void __CtrlUpdateLatch()
 
 	ReplayApplyCtrl(buttons, ctrlCurrent.analog, t);
 	ZetaComboApply(buttons, ctrlCurrent.analog);
-	ZetaFreeCamTick(buttons, ctrlCurrent.analog);
 
 	// Copy in the current data to the current buffer.
 	ctrlBufs[ctrlBuf] = ctrlCurrent;
+	// ZetaPSP: free cam hanya mengubah salinan untuk game, posisi stik yang asli dibiarkan.
+	ZetaFreeCamTick(buttons, ctrlBufs[ctrlBuf].analog);
 
 	if (PSP_CoreParameter().compat.flags().DaxterRotatedAnalogStick) {
 		// For some reason, Daxter rotates the analog input. See #17015
