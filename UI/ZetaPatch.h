@@ -11,6 +11,10 @@
 
 #include "Common/File/FileUtil.h"
 
+extern "C" {
+#include "UI/zxz/xz.h"
+}
+
 namespace zpatch {
 
 inline uint32_t Adler32(const uint8_t *d, size_t n) {
@@ -55,7 +59,21 @@ inline bool ReadAt(FILE *f, uint64_t at, void *to, size_t n) {
 inline std::string Vcdiff(FILE *src, FILE *patch, FILE *out, uint64_t patchSize, std::atomic<int> &percent) {
 	uint8_t head[5];
 	if (fread(head, 1, 5, patch) != 5 || memcmp(head, "\xD6\xC3\xC4", 3)) return "Bukan patch xdelta.";
-	if (head[4] & 3) return "Patch ini memakai kompresi tambahan yang belum didukung. Buat ulang dengan opsi -S none.";
+	if (head[4] & 2) return "Patch memakai tabel kode khusus yang belum didukung.";
+	const bool packed = (head[4] & 1) != 0;
+	// xdelta3: 2 = LZMA. DJW (1) dan FGK (16) jarang dipakai dan belum didukung.
+	if (packed && fgetc(patch) != 2) return "Patch memakai kompresi DJW/FGK yang belum didukung (yang didukung: LZMA).";
+	// Satu aliran XZ per bagian (data, instruksi, alamat), berlanjut antar jendela.
+	struct Streams {
+		xz_dec *s[3] = {};
+		~Streams() { for (auto *d : s) if (d) xz_dec_end(d); }
+	} streams;
+	if (packed) {
+		xz_crc32_init();
+		for (auto &d : streams.s)
+			if (!(d = xz_dec_init(XZ_DYNALLOC, 1u << 26))) return "Memori tidak cukup.";
+	}
+	std::vector<uint8_t> plain[3];
 	if (head[4] & 4) {
 		uint64_t n;
 		if (!FileInt(patch, n) || File::Fseek(patch, (int64_t)n, SEEK_CUR)) return "Patch rusak.";
@@ -87,12 +105,29 @@ inline std::string Vcdiff(FILE *src, FILE *patch, FILE *out, uint64_t patchSize,
 		if (fread(delta.data(), 1, delta.size(), patch) != delta.size()) return "Patch terpotong.";
 		Buf b{delta.data(), delta.data() + delta.size()};
 		const uint64_t targetLen = b.Int();
-		if (b.Byte() != 0) return "Patch ini memakai kompresi tambahan yang belum didukung. Buat ulang dengan opsi -S none.";
+		const int packedParts = b.Byte();
+		if (packedParts && !packed) return "Patch rusak.";
 		const uint64_t dataLen = b.Int(), instLen = b.Int(), addrLen = b.Int();
 		uint32_t sum = 0;
 		if (win & 4) for (int i = 0; i < 4; i++) sum = (sum << 8) | b.Byte();
 		if (!b.ok || targetLen > LIMIT || dataLen > LIMIT || instLen > LIMIT || addrLen > LIMIT || (uint64_t)(b.end - b.p) != dataLen + instLen + addrLen) return "Patch rusak.";
 		Buf data{b.p, b.p + dataLen}, inst{data.end, data.end + instLen}, addr{inst.end, b.end};
+		Buf *parts[3] = {&data, &inst, &addr};
+		for (int i = 0; i < 3; i++) {
+			if (!(packedParts & (1 << i))) continue;
+			Buf &part = *parts[i];
+			const uint64_t size = part.Int();
+			if (!part.ok || size > LIMIT) return "Patch rusak.";
+			plain[i].resize((size_t)size);
+			xz_buf io = {part.p, 0, (size_t)(part.end - part.p), plain[i].data(), 0, plain[i].size()};
+			while (io.in_pos < io.in_size || io.out_pos < io.out_size) {
+				const xz_ret r = xz_dec_run(streams.s[i], &io);
+				if (r == XZ_STREAM_END) break;
+				if (r != XZ_OK && r != XZ_UNSUPPORTED_CHECK) return "Gagal membuka kompresi patch.";
+			}
+			if (io.out_pos != io.out_size) return "Gagal membuka kompresi patch.";
+			part = Buf{plain[i].data(), plain[i].data() + plain[i].size()};
+		}
 		target.assign((size_t)targetLen, 0);
 		size_t pos = 0;
 		uint64_t near[4] = {}, same[768] = {};

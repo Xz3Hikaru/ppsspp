@@ -57,6 +57,7 @@ list(APPEND UISource
 	IAPScreen.h
 	MainScreen.h
 	MainScreen.cpp
+	zxz/xz_unity.c
 	GameBrowser.h
 	GameBrowser.cpp
 	GameButton.h

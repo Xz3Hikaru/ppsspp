@@ -1090,6 +1090,7 @@ LOCAL_SRC_FILES := \
   $(SRC)/UI/GameBrowser.cpp \
   $(SRC)/UI/GameButton.cpp \
   $(SRC)/UI/MainScreen.cpp \
+  $(SRC)/UI/zxz/xz_unity.c \
   $(SRC)/UI/TabbedDialogScreen.cpp \
   $(SRC)/UI/SettingsPage.cpp \
   $(SRC)/UI/Settings/GraphicsPage.cpp \

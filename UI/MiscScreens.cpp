@@ -705,6 +705,7 @@ void CreditsScroller::Draw(UIContext &dc) {
 		"Auto-Patcher",
 		"VCDIFF format (RFC 3284), xdelta by Joshua MacDonald",
 		"PPF format by Icarus of Paradox",
+		"XZ Embedded by Lasse Collin and contributors (0BSD)",
 		"",
 		"Auto translate",
 		"MyMemory translation service (translated.net)",
