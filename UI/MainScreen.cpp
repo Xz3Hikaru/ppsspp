@@ -537,7 +537,7 @@ public:
 		: UI::Clickable(new UI::LinearLayoutParams(UI::WRAP_CONTENT, UI::WRAP_CONTENT)),
 		  path_(path), label_(label), focus_(focus), size_(size), big_(bigSize) {}
 	void GetContentDimensions(const UIContext &dc, float &w, float &h) const override {
-		w = Selected() ? big_ : size_;
+		w = shown_ > 0.0f ? shown_ : (Selected() ? big_ : size_);
 		h = big_;
 	}
 	void FocusChanged(UI::FocusFlags flags) override {
@@ -548,8 +548,20 @@ public:
 		}
 	}
 	void Draw(UIContext &dc) override {
-		const float s = Selected() ? big_ : size_;
+		// Ukuran bergerak halus menuju target, tidak loncat.
+		const float target = Selected() ? big_ : size_;
+		const double now = time_now_d();
+		const float step = std::min(1.0f, (float)(now - drawnAt_) * 14.0f);
+		shown_ = shown_ <= 0.0f ? target : shown_ + (target - shown_) * step;
+		drawnAt_ = now;
+		const float s = shown_;
 		Bounds b(bounds_.x, bounds_.y, s, s);
+		if (Selected() || HasFocus()) {
+			// Cahaya lembut di sekeliling kartu terpilih, berdenyut pelan.
+			const uint32_t pulse = (uint32_t)(38.0 + 22.0 * sin(now * 2.6));
+			ZetaRound(dc, b.Expand(9.0f), s * 0.22f, ((pulse / 2) << 24) | 0xFFFFFF);
+			ZetaRound(dc, b.Expand(4.0f), s * 0.20f, (pulse << 24) | 0xFFFFFF);
+		}
 		if (Selected() || HasFocus()) {
 			ZetaRound(dc, b, s * 0.18f, ZetaRingColor());
 			b = b.Expand(-4.0f);
@@ -593,6 +605,8 @@ private:
 	Path *focus_;
 	float size_;
 	float big_;
+	float shown_ = 0.0f;
+	double drawnAt_ = 0.0;
 };
 
 // Tab teks di bar atas, dan tombol pil
@@ -1513,11 +1527,24 @@ void MainScreen::CreateViews() {
 					if (std::find(out.begin(), out.end(), path) == out.end()) out.push_back(path);
 				}
 			};
+			// Memindai folder itu lambat di Android, jadi hasilnya dipakai ulang selama 60 detik.
+			static std::vector<std::string> cachedGames, cachedBrew;
+			static Path cachedDir;
+			static double cachedAt = -1000.0;
+			if (cachedDir != g_Config.currentDirectory || time_now_d() - cachedAt > 60.0) {
+				cachedGames.clear();
+				cachedBrew.clear();
+				scan(g_Config.currentDirectory, "iso:cso:chd:pbp:", cachedGames);
+				scan(GetSysDirectory(DIRECTORY_GAME), "pbp:", cachedBrew);
+				cachedDir = g_Config.currentDirectory;
+				cachedAt = time_now_d();
+			}
 			std::vector<std::string> games = g_recentFiles.GetRecentFiles();
-			scan(g_Config.currentDirectory, "iso:cso:chd:pbp:", games);
+			for (const std::string &path : cachedGames) {
+				if (std::find(games.begin(), games.end(), path) == games.end()) games.push_back(path);
+			}
 			if (games.size() > 30) games.resize(30);
-			std::vector<std::string> homebrew;
-			scan(GetSysDirectory(DIRECTORY_GAME), "pbp:", homebrew);
+			std::vector<std::string> homebrew = cachedBrew;
 			if (homebrew.size() > 20) homebrew.resize(20);
 
 			auto makeRow = [](LinearLayout *parent, const Margins &margins) {
@@ -1558,12 +1585,16 @@ void MainScreen::CreateViews() {
 				});
 			}
 
-			zetaFreeText_.clear();
+			static std::string cachedFree;
+			static double freeAt = -1000.0;
+			zetaFreeText_ = cachedFree;
 			int64_t space = 0;
-			if (free_disk_space(GetSysDirectory(DIRECTORY_PSP), space) && space >= 0) {
+			if (time_now_d() - freeAt > 60.0 && free_disk_space(GetSysDirectory(DIRECTORY_PSP), space) && space >= 0) {
 				char text[64];
 				snprintf(text, sizeof(text), "%.1f GB", (double)space / (1024.0 * 1024.0 * 1024.0));
 				zetaFreeText_ = std::string(mm->T("Free space")) + ": " + text;
+				cachedFree = zetaFreeText_;
+				freeAt = time_now_d();
 			}
 			zetaTitle_ = rootLayout->Add(new TextView("", ALIGN_LEFT, false, new LinearLayoutParams(FILL_PARENT, WRAP_CONTENT, Margins(28, 12, 24, 2))));
 			zetaTitle_->SetBig(true);
@@ -1840,6 +1871,16 @@ void MainScreen::DrawBackground(UIContext &dc) {
 		}
 
 		DrawBackgroundTexture(dc, ginfo->pic1.texture, Lin::Vec3(0.0f, 0.0f, 0.0f), alpha);
+	}
+	// ZetaPSP: bayangan atas-bawah ala konsol.
+	if (GetDeviceOrientation() != DeviceOrientation::Portrait && g_zetaView == 0) {
+		const Bounds b = dc.GetBounds();
+		dc.Flush();
+		dc.BeginNoTex();
+		dc.Draw()->RectVGradient(b.x, b.y, b.x2(), b.y + b.h * 0.24f, 0xB0000000, 0x00000000);
+		dc.Draw()->RectVGradient(b.x, b.y + b.h * 0.40f, b.x2(), b.y2(), 0x00000000, 0xD8100804);
+		dc.Flush();
+		dc.Begin();
 	}
 }
 

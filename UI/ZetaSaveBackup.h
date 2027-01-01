@@ -66,22 +66,38 @@ static inline std::vector<std::string> ZetaBackups(const Path &base) {
 	return names;
 }
 
+// Ringkasan tanpa membaca isi file, supaya membuka game tidak tertunda.
+static inline std::string ZetaQuickSignature(const Path &root, const std::string &id) {
+	std::string sig;
+	for (const auto &dir : ZetaSaveDirs(root, id)) {
+		std::vector<File::FileInfo> files;
+		File::GetFilesInDir(root / dir, &files);
+		std::sort(files.begin(), files.end(), [](const File::FileInfo &a, const File::FileInfo &b) { return a.name < b.name; });
+		for (const auto &f : files)
+			sig += dir + "/" + f.name + ":" + std::to_string(f.size) + ":" + std::to_string((long long)f.mtime) + ";";
+	}
+	return sig;
+}
+
 static inline void ZetaBackupSaves(const std::string &id) {
 	if (id.size() < 9)
 		return;
 	const Path saves = GetSysDirectory(DIRECTORY_SAVEDATA);
 	const Path base = GetSysDirectory(DIRECTORY_SYSTEM) / "zeta_backup" / id;
-	const std::string current = ZetaSaveSignature(saves, id);
+	const std::string current = ZetaQuickSignature(saves, id);
 	if (current.empty())
 		return;
+	std::string previous;
+	File::ReadBinaryFileToString(base / "last.sig", &previous);
 	std::vector<std::string> old = ZetaBackups(base);
-	if (!old.empty() && ZetaSaveSignature(base / old[0], id) == current)
+	if (!old.empty() && previous == current)
 		return;
 	char stamp[32];
 	const time_t now = time(nullptr);
 	strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", localtime(&now));
 	if (!ZetaCopySaves(saves, base / stamp, id))
 		return;
+	File::WriteStringToFile(false, current, base / "last.sig");
 	old = ZetaBackups(base);
 	for (size_t i = 3; i < old.size(); i++)
 		File::DeleteDirRecursively(base / old[i]);
