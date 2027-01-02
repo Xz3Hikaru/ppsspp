@@ -7,6 +7,7 @@
 
 #include "Common/Render/DrawBuffer.h"
 #include "UI/ZetaScreens.h"
+#include "UI/ZetaHistory.h"
 #include "UI/Background.h"
 #include "UI/GameInfoCache.h"
 
@@ -48,6 +49,7 @@ static inline void ZetaEmuLaunch(const ZetaEmuGame &game) {
 	UIBackgroundShutdown();
 	if (g_gameInfoCache)
 		g_gameInfoCache->Clear();
+	ZetaHistoryLaunch(game.console, game.disc);
 	g_Config.Save("zeta emulator");
 	const std::string url = std::string("zetaemu://") + (g_Config.bZetaEmuClose ? "close-" : "") + game.console + "|" + UriEncode(game.disc);
 	System_LaunchUrl(LaunchUrlType::BROWSER_URL, url.c_str());

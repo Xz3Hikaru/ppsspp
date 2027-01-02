@@ -1019,6 +1019,12 @@ protected:
 			}
 #endif
 			zmark(2);
+			button(g_Config.bZetaHistory ? "History Record: ON" : "History Record: OFF")->OnClick.Add([this](EventParams &) {
+				g_Config.bZetaHistory = !g_Config.bZetaHistory;
+				if (g_Config.bZetaHistory)
+					g_OSD.Show(OSDType::MESSAGE_INFO, ZL("Catatan disimpan di PSP/ZetaHistory Emulator saat keluar game.", "The log is saved to PSP/ZetaHistory Emulator when you leave the game."), 6.0f);
+				RecreateViews();
+			});
 			const char *monitor = !g_Config.bZetaMonitor ? ZL("Monitor performa: MATI", "Performance monitor: OFF") :
 				g_Config.bZetaMonitorFull ? ZL("Monitor performa: LENGKAP", "Performance monitor: FULL") : ZL("Monitor performa: RINGKAS", "Performance monitor: SHORT");
 			button(monitor)->OnClick.Add([this](EventParams &) {

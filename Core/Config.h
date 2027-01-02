@@ -768,6 +768,7 @@ public:
 	int iZetaTranslate = 0;  // 0 = mati, selain itu bahasa
 	int iZetaTranslateLang = 1;
 	bool bZetaPictureTranslate = false;
+	bool bZetaHistory = false;
 	bool bZetaEmuClose = true;
 	int iZetaPadBgAlpha = 80;
 	int iZetaPadBgZoom = 100;

@@ -178,6 +178,7 @@ static void BuildZetaSettings(SettingsPage *page, int part) {
 	check(&g_Config.bZetaRGB, "RGB menu XYZ", "XYZ menu RGB");
 
 	page->Header("Screen");
+	check(&g_Config.bZetaHistory, "History Record (PSP/ZetaHistory Emulator)", "History Record (PSP/ZetaHistory Emulator)");
 	check(&g_Config.bZetaMonitor, "Monitor performa", "Performance monitor");
 	if (g_Config.bZetaMonitor)
 		check(&g_Config.bZetaMonitorFull, "Monitor lengkap", "Full monitor");

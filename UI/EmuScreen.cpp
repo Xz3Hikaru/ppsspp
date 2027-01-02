@@ -31,6 +31,7 @@ using namespace std::placeholders;
 #include "Common/UI/UI.h"
 #include "Core/ELF/ParamSFO.h"
 #include "UI/ZetaSaveBackup.h"
+#include "UI/ZetaHistory.h"
 #include "Common/Net/URL.h"
 #include "UI/ZetaOverlay.h"
 #include "UI/ZetaBug.h"
@@ -605,6 +606,7 @@ void EmuScreen::bootComplete() {
 static double g_zetaPlayed = 0.0;  // ZetaPSP: detik main yang belum disimpan
 
 EmuScreen::~EmuScreen() {
+	g_zetaHistory.Finish();
 	if (PSP_IsInited()) {
 		ZetaAddStat(g_paramSFO.GetDiscID(), "", 0, (int)g_zetaPlayed, 0);
 	}
@@ -2405,7 +2407,7 @@ bool EmuScreen::hasVisibleUI() {
 	// Regular but uncommon UI.
 	if (saveStatePreview_->GetVisibility() != UI::V_GONE || loadingSpinner_->GetVisibility() == UI::V_VISIBLE || saveStateSpinner_->GetVisibility() == UI::V_VISIBLE)
 		return true;
-	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_Config.bZetaReader || g_Config.iZetaTranslate > 0 || g_Config.bZetaRewind || g_zetaPauseRequest)
+	if (!g_OSD.IsEmpty() || g_Config.bShowTouchControls || g_Config.iShowStatusFlags != 0 || g_Config.bZetaMonitor || g_Config.bZetaInputShow || g_Config.bZetaPadUI || g_Config.bZetaHistory || g_Config.bZetaReader || g_Config.iZetaTranslate > 0 || g_Config.bZetaRewind || g_zetaPauseRequest)
 		return true;
 	DisplayLayoutConfig &config = g_Config.GetDisplayLayoutConfig(GetDeviceOrientation());
 	if (config.bEnableCardboardVR || g_Config.bEnableNetworkChat)
@@ -2463,6 +2465,9 @@ static void DrawZetaInputShow(UIContext &dc, const Bounds &bounds) {
 }
 
 void EmuScreen::renderUI() {
+	if (PSP_IsInited() && (g_Config.bZetaHistory || !g_zetaHistory.name.empty())) {
+		g_zetaHistory.Frame(g_paramSFO.GetDiscID(), g_paramSFO.GetValueString("TITLE"));
+	}
 	{
 		// Lama main dihitung dari frame yang tampil, ditulis saat keluar game (menulis saat main bisa bikin macet).
 		static double lastTick = 0.0;
